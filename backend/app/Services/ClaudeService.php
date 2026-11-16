@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use Anthropic\Client;
+use App\Models\IntegrationLog;
 use RuntimeException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
@@ -29,20 +30,33 @@ abstract class ClaudeService
         return $this->client ??= new Client(apiKey: $key);
     }
 
-    protected function ask(string $system, array $content, array $schema, string $effort = 'medium'): array
+    /** $model: a cheaper model for simple, high-volume work (e.g. reading job emails); default the app's model. */
+    protected function ask(string $system, array $content, array $schema, string $effort = 'medium', ?string $model = null): array
     {
         set_time_limit(300); // Claude can take a while; php artisan serve defaults to 30s
+        // Usage log (Integrations page): named after the AI method that called ask(), e.g. "analyze".
+        $action = debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 2)[1]['function'] ?? 'ask';
+        $model ??= config('services.anthropic.model');
+        // Server-side refusal fallback exists for Opus / Sonnet / Fable, not Haiku (null = not sent).
+        $fallback = ! str_contains($model, 'haiku');
 
-        $message = $this->client()->beta->messages->create(
-            model: config('services.anthropic.model'),
-            maxTokens: 16000,
-            system: $system."\nWhen a text field has no value, use an empty string.",
-            messages: [['role' => 'user', 'content' => $content]],
-            outputConfig: ['effort' => $effort, 'format' => ['type' => 'json_schema', 'schema' => self::withoutNullableStrings($schema)]],
-            // If the model declines for policy reasons, the API retries on its default fallback model.
-            betas: ['server-side-fallback-2026-07-01'],
-            fallbacks: 'default',
-        );
+        try {
+            $message = $this->client()->beta->messages->create(
+                model: $model,
+                maxTokens: 16000,
+                system: $system.AiSettings::prompt($action)."\nWhen a text field has no value, use an empty string.",
+                messages: [['role' => 'user', 'content' => $content]],
+                outputConfig: ['effort' => $effort, 'format' => ['type' => 'json_schema', 'schema' => self::withoutNullableStrings($schema)]],
+                // If the model declines for policy reasons, the API retries on its default fallback model.
+                betas: $fallback ? ['server-side-fallback-2026-07-01'] : null,
+                fallbacks: $fallback ? 'default' : null,
+            );
+        } catch (\Throwable $e) {
+            IntegrationLog::record('claude', $action, false, $e->getMessage(), model: $model);
+            throw $e;
+        }
+        $ok = ! in_array($message->stopReason, ['refusal', 'max_tokens'], true);
+        IntegrationLog::record('claude', $action, $ok, $ok ? null : "Stopped: {$message->stopReason}", [$message->usage->inputTokens, $message->usage->outputTokens], $model);
 
         if ($message->stopReason === 'refusal') {
             throw new HttpException(422, 'Claude declined this request.');

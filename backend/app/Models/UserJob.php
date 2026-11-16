@@ -13,7 +13,7 @@ class UserJob extends Model
 {
     use BelongsToUser;
 
-    protected $fillable = ['user_id', 'job_posting_id', 'saved_at', 'analysis', 'compatibility', 'resume_comparison', 'compared_resume_id'];
+    protected $fillable = ['user_id', 'job_posting_id', 'saved_at', 'analysis', 'compatibility', 'resume_comparison', 'compared_resume_id', 'cover_letter'];
 
     protected function casts(): array
     {
@@ -22,6 +22,7 @@ class UserJob extends Model
             'analysis' => 'array',
             'compatibility' => 'array',
             'resume_comparison' => 'array',
+            'cover_letter' => 'array',
         ];
     }
 }

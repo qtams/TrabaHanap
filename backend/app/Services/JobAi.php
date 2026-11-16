@@ -44,20 +44,31 @@ class JobAi extends ClaudeService
             system: <<<'TXT'
                 You judge how well a job fits a job seeker, from their professional profile. Be honest and specific; do not flatter.
                 Base every point on the profile and the posting; never assume skills or experience the profile doesn't show.
-                score is 0-100 for overall fit (qualifications matter most; preferences adjust it).
-                For each preference (location, work setup, salary, employment type), say whether the job fits it, or that it's unknown if either side doesn't state it.
+                score is 0-100 for overall fit (qualifications matter most; location and salary adjust it).
+                verdict is one sentence on the overall fit.
+                skills: each skill or tool the posting asks for, marked matched (the profile shows it), partial (something close) or missing.
+                breakdown: one entry for each area (skills, experience, education, years, responsibilities, location, salary): strong, partial, weak, or unknown when the posting or profile doesn't say; note is one short sentence.
+                strengths are why the job suits them; concerns are why it may not; missing_qualifications are requirements the profile doesn't show; skills_to_improve are the few skills most worth building for this job.
+                advice: apply (good fit), apply_with_changes (fit, but the resume should stress or add true things first), or skip (poor fit); recommendation explains it in one or two sentences.
                 TXT,
             content: [['type' => 'text', 'text' => "<professional_profile>\n".json_encode($profile, JSON_PRETTY_PRINT)."\n</professional_profile>\n\n".$this->posting($job)."\n\nHow well does this job fit me?"]],
             schema: self::object([
                 'score' => ['type' => 'integer'],
                 'verdict' => self::STR,
-                'strengths' => self::STRS,
-                'gaps' => self::STRS,
-                'preferences' => ['type' => 'array', 'items' => self::object([
-                    'preference' => ['type' => 'string', 'enum' => ['location', 'work_setup', 'salary', 'employment_type']],
-                    'fit' => ['type' => 'string', 'enum' => ['fits', 'partly', 'does_not_fit', 'unknown']],
+                'skills' => ['type' => 'array', 'items' => self::object([
+                    'skill' => self::STR,
+                    'status' => ['type' => 'string', 'enum' => ['matched', 'partial', 'missing']],
+                ])],
+                'breakdown' => ['type' => 'array', 'items' => self::object([
+                    'area' => ['type' => 'string', 'enum' => ['skills', 'experience', 'education', 'years', 'responsibilities', 'location', 'salary']],
+                    'fit' => ['type' => 'string', 'enum' => ['strong', 'partial', 'weak', 'unknown']],
                     'note' => self::STR,
                 ])],
+                'strengths' => self::STRS,
+                'concerns' => self::STRS,
+                'missing_qualifications' => self::STRS,
+                'skills_to_improve' => self::STRS,
+                'advice' => ['type' => 'string', 'enum' => ['apply', 'apply_with_changes', 'skip']],
                 'recommendation' => self::STR,
             ]),
         );
@@ -85,6 +96,25 @@ class JobAi extends ClaudeService
                 'missing_keywords' => self::STRS,
                 'suggestions' => self::STRS,
             ]),
+        );
+    }
+
+    /** A cover letter for this job from one resume version. Only facts the resume shows. */
+    public function coverLetter(JobPosting $job, array $resume): array
+    {
+        return $this->ask(
+            system: <<<'TXT'
+                You write a cover letter for a job seeker in the Philippines, for the job posting given.
+                Use only facts from the resume: never invent experience, numbers, skills, employers or dates. Plain, warm, professional English; about 250-350 words; no placeholders like [Company Address].
+                Open with the role, show two or three real, relevant points from the resume, close with availability for an interview. Sign with the resume's name.
+                add_if_true lists facts that would strengthen the letter but the resume doesn't show (the candidate adds them only if they're true).
+                TXT,
+            content: [['type' => 'text', 'text' => "<resume>\n".json_encode($resume, JSON_PRETTY_PRINT)."\n</resume>\n\n".$this->posting($job)."\n\nWrite my cover letter for this job."]],
+            schema: self::object([
+                'letter' => self::STR,
+                'add_if_true' => self::STRS,
+            ]),
+            effort: 'low',
         );
     }
 

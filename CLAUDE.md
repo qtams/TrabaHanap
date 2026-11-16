@@ -5,6 +5,7 @@ resume → professional profile → find jobs → tailor/apply → track. React 
 
 ## Run, test, lint
 - Backend (`backend/`): `php artisan serve` (port 8000) · tests `php artisan test` (all must pass) · `php artisan migrate`
+- Hourly Gmail → Applications sync: `php artisan schedule:work` in a second terminal (runs `app:sync-gmail`; server: cron `schedule:run` every minute).
 - Frontend (`frontend/`): `npm run dev` (port 5173, proxies `/api` and `/sanctum` to 8000) · `npx oxlint src` · `npx vite build`
 - Composer is at `C:\php\composer.bat` (run it via PowerShell or `cmd //c`).
 - First admin: `php artisan db:seed` (reads ADMIN_* from `backend/.env`) or `php artisan app:create-admin`.

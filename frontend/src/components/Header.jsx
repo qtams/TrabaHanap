@@ -1,16 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
-import { motion } from 'motion/react'
-import { FiBell, FiLogOut, FiMenu, FiSearch, FiSidebar, FiUser, FiUsers } from 'react-icons/fi'
+import { FiLogOut, FiMenu, FiSearch, FiSidebar, FiUser, FiUsers } from 'react-icons/fi'
 import { Link } from 'react-router-dom'
 import api from '../api/client.js'
 import { useAuth } from '../auth/context.js'
 import { NAV_ITEMS } from '../layouts/navigation.js'
+import NotificationBell from './NotificationBell.jsx'
+import { ENTRANCE_DURATION } from '../lib/entrance.js'
 import ThemeToggle from './ThemeToggle.jsx'
 
 const ICON_BTN = 'grid size-8 place-items-center rounded-md text-muted hover:bg-hover hover:text-ink'
 
-export default function Header({ onMenuClick, onCollapseClick }) {
+// aos: play the entrance (drops down from the top, after the sidebar's logo).
+export default function Header({ onMenuClick, onCollapseClick, aos = false }) {
   const { pathname } = useLocation()
   const title = NAV_ITEMS.find((item) => item.path === pathname)?.label ?? { '/account': 'My account' }[pathname] ?? ''
   const [apiUp, setApiUp] = useState(null)
@@ -20,10 +22,8 @@ export default function Header({ onMenuClick, onCollapseClick }) {
   }, [])
 
   return (
-    <motion.header
-      initial={{ y: -16, opacity: 0 }}
-      animate={{ y: 0, opacity: 1 }}
-      transition={{ type: 'spring', stiffness: 380, damping: 30 }}
+    <header
+      {...(aos ? { 'data-aos': 'fade-down', 'data-aos-duration': ENTRANCE_DURATION, 'data-aos-delay': 200 } : {})}
       className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-line bg-surface/85 px-4 backdrop-blur lg:px-6"
     >
       <button onClick={onMenuClick} className={`${ICON_BTN} -ml-1.5 lg:hidden`} aria-label="Open menu">
@@ -47,12 +47,10 @@ export default function Header({ onMenuClick, onCollapseClick }) {
           />
         )}
         <ThemeToggle />
-        <button className={ICON_BTN} aria-label="Notifications">
-          <FiBell className="text-[15px]" />
-        </button>
+        <NotificationBell className={ICON_BTN} />
         <UserMenu />
       </div>
-    </motion.header>
+    </header>
   )
 }
 

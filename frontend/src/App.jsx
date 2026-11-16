@@ -3,18 +3,25 @@ import { FiLoader } from 'react-icons/fi'
 import { useAuth } from './auth/context.js'
 import MainLayout from './layouts/MainLayout.jsx'
 import { NAV_ITEMS } from './layouts/navigation.js'
+import AnalyticsPage from './pages/analytics/AnalyticsPage.jsx'
+import AiSettingsPage from './pages/settings/AiSettingsPage.jsx'
+import CalendarPage from './pages/calendar/CalendarPage.jsx'
 import ComingSoon from './pages/ComingSoon.jsx'
 import Dashboard from './pages/Dashboard.jsx'
 import NotFound from './pages/NotFound.jsx'
 import AccountPage from './pages/account/AccountPage.jsx'
 import LoginPage from './pages/auth/LoginPage.jsx'
+import ApplicationsPage from './pages/applications/ApplicationsPage.jsx'
+import AssistantPage from './pages/assistant/AssistantPage.jsx'
+import IntegrationsPage from './pages/integrations/IntegrationsPage.jsx'
+import InterviewsPage from './pages/interviews/InterviewsPage.jsx'
 import JobFinderPage from './pages/jobs/JobFinderPage.jsx'
 import ProfilePage from './pages/profile/ProfilePage.jsx'
 import ResumePage from './pages/resume/ResumePage.jsx'
 import UsersPage from './pages/users/UsersPage.jsx'
 
 // Built pages go here, keyed by path; every other menu item shows <ComingSoon />.
-const PAGES = { '/': <Dashboard />, '/resume': <ResumePage />, '/profile': <ProfilePage />, '/job-finder': <JobFinderPage />, '/users': <UsersPage /> }
+const PAGES = { '/': <Dashboard />, '/resume': <ResumePage />, '/profile': <ProfilePage />, '/job-finder': <JobFinderPage />, '/integrations': <IntegrationsPage />, '/applications': <ApplicationsPage />, '/gmail-assistant': <AssistantPage />, '/interviews': <InterviewsPage />, '/calendar': <CalendarPage />, '/analytics': <AnalyticsPage />, '/ai-settings': <AiSettingsPage />, '/users': <UsersPage /> }
 
 // Signed-in users only; the login page sends them back where they were going.
 function RequireAuth({ children }) {

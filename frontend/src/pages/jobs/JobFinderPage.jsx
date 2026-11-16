@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { FiExternalLink, FiLoader } from 'react-icons/fi'
-import { useNavigate } from 'react-router-dom'
 import * as jobsApi from '../../api/jobs.js'
-import { errorMessage, listResumes, tailorResume } from '../../api/resumes.js'
+import { errorMessage, listResumes } from '../../api/resumes.js'
 import { promptText } from '../../lib/alerts.js'
 import { toast } from '../../lib/toast.js'
 import JobCard from './component/JobCard.jsx'
@@ -11,7 +10,9 @@ import SearchForm from './component/SearchForm.jsx'
 import SearchHistory from './component/SearchHistory.jsx'
 import TieredResults from './component/TieredResults.jsx'
 import { getProfile } from '../../api/profile.js'
+import { useAuth } from '../../auth/context.js'
 import { searchFromResume } from './fromResume.js'
+import { useJobActions } from './useJobActions.js'
 import { describeSearch, emptySearch, externalLinks, formFromParams, searchParams } from './labels.js'
 
 // "Continue on JobStreet / Indeed": their search page with the same query, in a new tab.
@@ -33,12 +34,6 @@ function ExternalLinks({ links }) {
 }
 
 const TABS = [['search', 'Search'], ['saved', 'Saved jobs'], ['history', 'Search history']]
-const AI = {
-  analyze: (job) => jobsApi.analyzeJob(job.id),
-  compatibility: (job) => jobsApi.checkCompatibility(job.id),
-  compare: (job, resumeId) => jobsApi.compareWithResume(job.id, resumeId),
-}
-
 function JobGrid({ jobs, openId, onOpen, onToggleSave, empty, skills }) {
   if (!jobs.length) return <p className="rounded-lg border border-dashed border-line px-4 py-12 text-center text-[13px] text-muted">{empty}</p>
   return (
@@ -48,24 +43,39 @@ function JobGrid({ jobs, openId, onOpen, onToggleSave, empty, skills }) {
   )
 }
 
+// The page as the user left it (form, results, tab), so coming back doesn't search again.
+// In memory only: a full reload starts fresh. Keyed by user, so another account never sees it.
+let lastVisit = null
+
 export default function JobFinderPage() {
-  const navigate = useNavigate()
-  const [tab, setTab] = useState('search')
-  const [sources, setSources] = useState([])
-  const [form, setForm] = useState(emptySearch())
-  const [results, setResults] = useState(null) // { title, jobs, notes, search }
+  const { user } = useAuth()
+  // Left before the first results came: start over (search again) rather than show an empty page.
+  const [kept] = useState(() => (lastVisit?.userId === user?.id && lastVisit.results ? lastVisit : null))
+  const [tab, setTab] = useState(kept?.tab ?? 'search')
+  const [sources, setSources] = useState(kept?.sources ?? [])
+  const [form, setForm] = useState(kept?.form ?? emptySearch())
+  const [results, setResults] = useState(kept?.results ?? null) // { title, jobs, notes, search }
   const [saved, setSaved] = useState([])
   const [searches, setSearches] = useState([])
-  const [resumes, setResumes] = useState([])
+  const [resumes, setResumes] = useState(kept?.resumes ?? [])
   const [openJob, setOpenJob] = useState(null)
-  const [busy, setBusy] = useState(null) // 'search' | AI action key
+  const [searching, setSearching] = useState(false)
 
-  const [suggested, setSuggested] = useState(null) // { form, basedOn } from the profile / resume
+  const [suggested, setSuggested] = useState(kept?.suggested ?? null) // { form, basedOn } from the profile / resume
+
+  useEffect(() => {
+    lastVisit = { userId: user?.id, tab, sources, form, results, resumes, suggested }
+  }, [user?.id, tab, sources, form, results, resumes, suggested])
 
   // On open: fill the search from the profile or latest resume, and show related jobs right away.
+  // Coming back: keep what was there; only the small lists are refreshed.
   useEffect(() => {
     jobsApi.listJobs({ saved: true }).then(setSaved, () => {})
     jobsApi.listSearches().then(setSearches, () => {})
+    if (kept) {
+      listResumes().then(setResumes, () => {})
+      return
+    }
     Promise.all([jobsApi.listSources(), listResumes().catch(() => []), getProfile().catch(() => null)]).then(
       ([list, resumeList, profile]) => {
         setSources(list)
@@ -88,6 +98,7 @@ export default function JobFinderPage() {
     setSaved((list) => (job.saved_at ? [job, ...list.filter((j) => j.id !== job.id)] : list.filter((j) => j.id !== job.id)))
     setOpenJob((open) => (open?.id === job.id ? job : open))
   }, [])
+  const { busyFor, toggleSave, runAction } = useJobActions(replaceJob)
 
   async function search(params = form) {
     const body = searchParams(params)
@@ -97,7 +108,7 @@ export default function JobFinderPage() {
     // Only JobStreet / Indeed picked: nothing to search here, just the links to their sites.
     if (!body.sources) return setResults({ jobs: [], notes: [], links, title: `Search on ${links.map((l) => l.name).join(' and ')}` })
 
-    setBusy('search')
+    setSearching(true)
     try {
       const res = await jobsApi.searchJobs(body)
       setResults({ ...res, links, title: `${res.jobs.length} ${res.jobs.length === 1 ? 'job' : 'jobs'}, most relevant first` })
@@ -106,33 +117,7 @@ export default function JobFinderPage() {
     } catch (err) {
       toast.error(errorMessage(err))
     } finally {
-      setBusy(null)
-    }
-  }
-
-  async function toggleSave(job) {
-    try {
-      replaceJob(await (job.saved_at ? jobsApi.unsaveJob(job.id) : jobsApi.saveJob(job.id)))
-    } catch (err) {
-      toast.error(errorMessage(err))
-    }
-  }
-
-  async function runAction(action, job, resumeId) {
-    setBusy(action)
-    try {
-      if (action === 'prepare') {
-        // Within the tailor endpoint's limits (title 160, description 20,000 characters).
-        await tailorResume(resumeId, `${job.title} at ${job.company}`.slice(0, 160), `${job.title}\n${job.company}\n\n${job.description}`.slice(0, 20000))
-        toast.success('Tailored resume created. Opening My Resume.')
-        navigate('/resume')
-        return
-      }
-      replaceJob(await AI[action](job, resumeId))
-    } catch (err) {
-      toast.error(errorMessage(err))
-    } finally {
-      setBusy(null)
+      setSearching(false)
     }
   }
 
@@ -209,7 +194,7 @@ export default function JobFinderPage() {
               onChange={setForm}
               onSubmit={() => search()}
               sources={sources}
-              busy={busy === 'search'}
+              busy={searching}
               suggested={suggested}
             />
             {results && (
@@ -236,10 +221,10 @@ export default function JobFinderPage() {
                 />
               </section>
             )}
-            {!results && busy === 'search' && (
+            {!results && searching && (
               <p className="flex items-center gap-2 text-[13px] text-muted"><FiLoader className="animate-spin" /> Finding jobs for your profile…</p>
             )}
-            {!results && busy !== 'search' && (
+            {!results && !searching && (
               <p className="text-[12px] text-muted">
                 Searched here: Himalayas and Remotive (remote jobs), plus company career sites on Greenhouse and Lever. JobStreet and Indeed have no public search API, so they open on their own site with your search.
               </p>
@@ -257,7 +242,7 @@ export default function JobFinderPage() {
       </div>
 
       {openJob && (
-        <JobDetails key={openJob.id} job={openJob} resumes={resumes} busy={busy !== 'search' ? busy : null} onClose={closeJob} onToggleSave={toggleSave} onAction={runAction} />
+        <JobDetails key={openJob.id} job={openJob} resumes={resumes} busy={busyFor(openJob)} onClose={closeJob} onToggleSave={toggleSave} onAction={runAction} />
       )}
     </div>
   )

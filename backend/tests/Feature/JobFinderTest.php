@@ -289,6 +289,10 @@ class JobFinderTest extends TestCase
         $ai->shouldReceive('compareResume')->once()->with(\Mockery::type(JobPosting::class), ['full_name' => 'Juan'])->andReturn(['coverage' => 50]);
         $this->postJson("/api/jobs/{$job->id}/compare", ['resume_id' => $resume->id])
             ->assertJsonPath('resume_comparison.coverage', 50)->assertJsonPath('compared_resume_id', $resume->id);
+
+        $ai->shouldReceive('coverLetter')->once()->andReturn(['letter' => 'Dear team', 'add_if_true' => []]);
+        $this->postJson("/api/jobs/{$job->id}/cover-letter", ['resume_id' => $resume->id])
+            ->assertJsonPath('cover_letter.letter', 'Dear team')->assertJsonPath('cover_letter.resume_id', $resume->id);
     }
 
     public function test_salary_and_level_parsing(): void

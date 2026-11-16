@@ -10,7 +10,9 @@ import App from './App.jsx'
 import AuthProvider from './auth/AuthProvider.jsx'
 import { dropIn } from './lib/toast.js'
 
-AOS.init({ once: true, duration: 500 })
+// Entrance animations (sidebar, header, each page's sections; delays set in MainLayout / Sidebar).
+// Slow enough to see; off for people who ask their computer for less motion.
+AOS.init({ once: true, duration: 900, easing: 'ease-out-cubic', offset: 20, disable: () => window.matchMedia('(prefers-reduced-motion: reduce)').matches })
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

@@ -1,6 +1,6 @@
 import {
   FiBarChart2, FiCalendar, FiClock, FiFileText, FiGrid, FiLink,
-  FiMail, FiSearch, FiSend, FiSliders, FiTarget, FiUser, FiUsers,
+  FiMail, FiSearch, FiSend, FiSliders, FiUser, FiUsers,
 } from 'react-icons/fi'
 
 // Single source for the sidebar (items with admin: true only show to admins), the header title and the route table (App.jsx).
@@ -17,7 +17,6 @@ export const NAV_GROUPS = [
     label: 'Jobs',
     items: [
       { label: 'AI Job Finder', path: '/job-finder', icon: FiSearch },
-      { label: 'Matched Jobs', path: '/matched-jobs', icon: FiTarget },
       { label: 'Applications', path: '/applications', icon: FiSend },
     ],
   },

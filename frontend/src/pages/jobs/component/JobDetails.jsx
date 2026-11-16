@@ -1,7 +1,11 @@
 import { useEffect, useState } from 'react'
+import { useAuth } from '../../../auth/context.js'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
-import { FiAlertTriangle, FiCheck, FiExternalLink, FiFileText, FiLoader, FiMinus, FiRefreshCw, FiX, FiZap } from 'react-icons/fi'
+import { FiAlertTriangle, FiCheck, FiCopy, FiExternalLink, FiFileText, FiLoader, FiMinus, FiRefreshCw, FiX, FiZap } from 'react-icons/fi'
+import { addFromJob } from '../../../api/applications.js'
+import { errorMessage } from '../../../api/resumes.js'
+import { toast } from '../../../lib/toast.js'
 import { LEVELS, SETUPS, SOURCE_NAMES, TYPES, formatDate, timeAgo } from '../labels.js'
 import { CompanyLogo, SaveButton, SourceCredit } from './JobCard.jsx'
 
@@ -10,7 +14,24 @@ const BUSY_TEXT = {
   compatibility: 'Checking the job against your profile…',
   compare: 'Comparing the job with your resume…',
   prepare: 'Tailoring your resume…',
+  cover_letter: 'Writing your cover letter…',
 }
+const SKILL = {
+  matched: [FiCheck, 'text-green-700 dark:text-green-400', 'Matched'],
+  partial: [FiMinus, 'text-amber-700 dark:text-amber-400', 'Partly'],
+  missing: [FiX, 'text-red-700 dark:text-red-400', 'Missing'],
+}
+const AREA = {
+  skills: 'Skills', experience: 'Work experience', education: 'Education', years: 'Years of experience',
+  responsibilities: 'Responsibilities', location: 'Location', salary: 'Salary',
+}
+const AREA_FIT = {
+  strong: ['Strong', 'text-green-700 dark:text-green-400'],
+  partial: ['Partial', 'text-amber-700 dark:text-amber-400'],
+  weak: ['Weak', 'text-red-700 dark:text-red-400'],
+  unknown: ['Not stated', 'text-muted'],
+}
+const ADVICE = { apply: 'Apply', apply_with_changes: 'Apply after updating your resume', skip: 'Better to skip' }
 const FIT = {
   fits: ['Fits', 'text-green-700 dark:text-green-400'],
   partly: ['Partly', 'text-amber-700 dark:text-amber-400'],
@@ -80,10 +101,11 @@ function ResultHead({ title, onRedo, busy }) {
  * D. job details + E. AI assistance, in a panel over the whole screen (portal, so page animations
  * can't trap it). Actions are run by the page (onAction) so results update the lists too.
  */
-export default function JobDetails({ job, resumes, busy, onClose, onToggleSave, onAction }) {
-  const [tab, setTab] = useState('overview')
-  const usable = resumes.filter((r) => !r.tailored_from_id && r.data)
-  const [resumeId, setResumeId] = useState(job.compared_resume_id ?? usable[0]?.id ?? '')
+export default function JobDetails({ job, resumes, busy, onClose, onToggleSave, onAction, initialTab = 'overview' }) {
+  const [tab, setTab] = useState(initialTab)
+  const usable = resumes.filter((r) => r.data) // originals and improved / tailored versions
+  const preferred = useAuth().user?.ai_settings?.writing?.default_resume_id // AI Settings → Default resume
+  const [resumeId, setResumeId] = useState(job.compared_resume_id ?? usable.find((r) => r.id === preferred)?.id ?? usable.find((r) => !r.tailored_from_id)?.id ?? usable[0]?.id ?? '')
 
   // Escape closes; the page behind doesn't scroll while the panel is open.
   useEffect(() => {
@@ -98,15 +120,17 @@ export default function JobDetails({ job, resumes, busy, onClose, onToggleSave, 
   }, [onClose])
 
   const run = (action) => onAction(action, job, resumeId)
-  const busyFor = (action) => (busy === action ? BUSY_TEXT[action] : null)
+  const on = (action) => busy.includes(action) // busy: the AI actions running for this job
+  const busyFor = (action) => (on(action) ? BUSY_TEXT[action] : null)
 
   const a = job.analysis
   const deadline = formatDate(job.deadline) ?? a?.application_deadline
   const meta = [job.salary_text, TYPES[job.employment_type], SETUPS[job.work_setup], LEVELS[job.experience_level]].filter(Boolean)
   const tabs = [
     ['overview', 'Overview', null],
-    ['fit', 'Compatibility', job.compatibility && job.compatibility.score],
+    ['fit', 'Compatibility', job.compatibility && `${job.compatibility.score}%`],
     ['resume', 'Resume match', job.resume_comparison && `${job.resume_comparison.coverage}%`],
+    ['apply', 'Prepare application', null],
   ]
 
   return createPortal(
@@ -152,12 +176,12 @@ export default function JobDetails({ job, resumes, busy, onClose, onToggleSave, 
               <button
                 type="button"
                 onClick={() => run('prepare')}
-                disabled={!!busy || !resumeId}
+                disabled={on('prepare') || !resumeId}
                 title={resumeId ? 'Make a copy of your resume tailored to this job' : 'Upload a resume first'}
                 className="inline-flex items-center gap-1.5 rounded-md border border-line px-3.5 py-2 text-[13px] hover:bg-hover disabled:opacity-40"
               >
-                {busy === 'prepare' ? <FiLoader className="animate-spin" /> : <FiFileText />}
-                {busy === 'prepare' ? BUSY_TEXT.prepare : 'Tailor my resume'}
+                {on('prepare') ? <FiLoader className="animate-spin" /> : <FiFileText />}
+                {on('prepare') ? BUSY_TEXT.prepare : 'Tailor my resume'}
               </button>
             </div>
 
@@ -189,7 +213,7 @@ export default function JobDetails({ job, resumes, busy, onClose, onToggleSave, 
               <>
                 {a ? (
                   <div className="space-y-5">
-                    <ResultHead title="AI breakdown" onRedo={() => run('analyze')} busy={busy === 'analyze'} />
+                    <ResultHead title="AI breakdown" onRedo={() => run('analyze')} busy={on('analyze')} />
                     <p className="text-[14px] leading-relaxed">{a.summary}</p>
                     {a.red_flags?.length > 0 && (
                       <div className="rounded-lg border border-amber-300 px-3 py-2.5 dark:border-amber-700">
@@ -224,7 +248,7 @@ export default function JobDetails({ job, resumes, busy, onClose, onToggleSave, 
                     action="Analyze job"
                     onClick={() => run('analyze')}
                     busyText={busyFor('analyze')}
-                    disabled={!!busy}
+                    disabled={on('analyze')}
                   />
                 )}
 
@@ -240,7 +264,7 @@ export default function JobDetails({ job, resumes, busy, onClose, onToggleSave, 
 
             {tab === 'fit' && (job.compatibility ? (
               <div className="space-y-5">
-                <ResultHead title="Compatibility" onRedo={() => run('compatibility')} busy={busy === 'compatibility'} />
+                <ResultHead title="Compatibility" onRedo={() => run('compatibility')} busy={on('compatibility')} />
                 <Compatibility c={job.compatibility} />
               </div>
             ) : (
@@ -250,14 +274,14 @@ export default function JobDetails({ job, resumes, busy, onClose, onToggleSave, 
                 action="Check compatibility"
                 onClick={() => run('compatibility')}
                 busyText={busyFor('compatibility')}
-                disabled={!!busy}
+                disabled={on('compatibility')}
                 note={<>Uses your <Link to="/profile" className="underline underline-offset-2 hover:text-ink">Professional Profile</Link>. The more complete it is, the better the check.</>}
               />
             ))}
 
             {tab === 'resume' && (job.resume_comparison ? (
               <div className="space-y-5">
-                <ResultHead title="Resume match" onRedo={() => run('compare')} busy={busy === 'compare'} />
+                <ResultHead title="Resume match" onRedo={() => run('compare')} busy={on('compare')} />
                 <Comparison c={job.resume_comparison} resumeTitle={resumes.find((r) => r.id === job.compared_resume_id)?.title} />
               </div>
             ) : (
@@ -267,10 +291,12 @@ export default function JobDetails({ job, resumes, busy, onClose, onToggleSave, 
                 action="Compare resume"
                 onClick={() => run('compare')}
                 busyText={busyFor('compare')}
-                disabled={!!busy || !resumeId}
+                disabled={on('compare') || !resumeId}
                 note={!resumeId && 'Upload a resume first.'}
               />
             ))}
+
+            {tab === 'apply' && <Prepare job={job} resumeId={resumeId} on={on} run={run} goTo={setTab} />}
           </div>
         </div>
       </aside>
@@ -290,15 +316,42 @@ function Score({ value, label }) {
 }
 
 function Compatibility({ c }) {
+  const concerns = c.concerns ?? c.gaps // gaps: older checks, before the fuller schema
   return (
     <div className="space-y-5">
       <div className="flex items-start gap-5">
-        <Score value={c.score} label="out of 100" />
+        <Score value={`${c.score}%`} label="overall match" />
         <p className="text-[14px] leading-relaxed">{c.verdict}</p>
       </div>
+      <Block title="Skill comparison" show={c.skills?.length}>
+        <ul className="divide-y divide-line rounded-lg border border-line">
+          {c.skills?.map((s) => {
+            const [Icon, color, label] = SKILL[s.status] ?? SKILL.missing
+            return (
+              <li key={s.skill} className="flex items-center justify-between gap-3 px-3 py-2">
+                <span>{s.skill}</span>
+                <span className={`inline-flex items-center gap-1 text-[12px] ${color}`}><Icon /> {label}</span>
+              </li>
+            )
+          })}
+        </ul>
+      </Block>
+      <Block title="Matching breakdown" show={c.breakdown?.length}>
+        <ul className="divide-y divide-line rounded-lg border border-line">
+          {c.breakdown?.map((b) => (
+            <li key={b.area} className="grid gap-1 px-3 py-2.5 sm:grid-cols-[150px_80px_1fr]">
+              <span className="font-medium">{AREA[b.area] ?? b.area}</span>
+              <span className={AREA_FIT[b.fit]?.[1]}>{AREA_FIT[b.fit]?.[0] ?? b.fit}</span>
+              <span className="text-muted">{b.note}</span>
+            </li>
+          ))}
+        </ul>
+      </Block>
       <div className="grid gap-5 sm:grid-cols-2">
-        <Block title="Strengths" show={c.strengths?.length}><Bullets items={c.strengths} /></Block>
-        <Block title="Gaps" show={c.gaps?.length}><Bullets items={c.gaps} /></Block>
+        <Block title="Why it suits you" show={c.strengths?.length}><Bullets items={c.strengths} /></Block>
+        <Block title="Why it may not" show={concerns?.length}><Bullets items={concerns} /></Block>
+        <Block title="Missing qualifications" show={c.missing_qualifications?.length}><Bullets items={c.missing_qualifications} /></Block>
+        <Block title="Skills to improve" show={c.skills_to_improve?.length}><Bullets items={c.skills_to_improve} /></Block>
       </div>
       {c.preferences?.length > 0 && (
         <Block title="Your preferences">
@@ -313,7 +366,107 @@ function Compatibility({ c }) {
           </ul>
         </Block>
       )}
-      <Block title="Recommendation">{c.recommendation}</Block>
+      <Block title="Recommendation">
+        {c.advice && <p className="font-medium">{ADVICE[c.advice]}</p>}
+        {c.recommendation}
+      </Block>
+    </div>
+  )
+}
+
+// One step of Prepare application: done mark, text, and its action.
+function Step({ done, title, text, children }) {
+  return (
+    <li className="flex gap-3 px-4 py-3">
+      <span className={`mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border text-[11px] ${done ? 'border-ink bg-ink text-on-ink' : 'border-line text-transparent'}`}><FiCheck /></span>
+      <div className="min-w-0 flex-1">
+        <p className="text-[13px] font-medium">{title}</p>
+        <p className="text-[12px] text-muted">{text}</p>
+        {children && <div className="mt-2">{children}</div>}
+      </div>
+    </li>
+  )
+}
+
+const STEP_BTN = 'inline-flex items-center gap-1.5 rounded-md border border-line px-3 py-1.5 text-[12px] hover:bg-hover disabled:opacity-40'
+
+// E. Prepare application: match, resume check, tailored resume, cover letter, then apply on the site.
+function Prepare({ job, resumeId, on, run, goTo }) {
+  const letter = job.cover_letter
+  const [copied, setCopied] = useState(false)
+  const [tracked, setTracked] = useState(false)
+  const [tracking, setTracking] = useState(false)
+
+  // Adds the job (with its cover letter and chosen resume) to Applications, marked as applied today.
+  async function track() {
+    setTracking(true)
+    try {
+      await addFromJob(job.id, resumeId)
+      setTracked(true)
+      toast.success('Added to your applications.')
+    } catch (err) {
+      if (err.response?.status === 409) setTracked(true) // already there
+      toast.error(errorMessage(err))
+    } finally {
+      setTracking(false)
+    }
+  }
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(letter.letter)
+      setCopied(true)
+    } catch {
+      setCopied(false) // clipboard blocked: the letter can still be selected by hand
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      <ol className="divide-y divide-line rounded-lg border border-line">
+        <Step done={!!job.compatibility} title="Check your match" text="See how well the job fits your profile.">
+          <button type="button" onClick={() => goTo('fit')} className={STEP_BTN}>{job.compatibility ? `${job.compatibility.score}% match` : 'Check match'}</button>
+        </Step>
+        <Step done={!!job.resume_comparison} title="Compare your resume" text="Find requirements your resume doesn’t show yet.">
+          <button type="button" onClick={() => goTo('resume')} className={STEP_BTN}>{job.resume_comparison ? `${job.resume_comparison.coverage}% covered` : 'Compare resume'}</button>
+        </Step>
+        <Step title="Tailored resume" text="A copy of your resume reworded for this job. Opens in My Resume.">
+          <button type="button" onClick={() => run('prepare')} disabled={on('prepare') || !resumeId} className={STEP_BTN}>
+            {on('prepare') ? <FiLoader className="animate-spin" /> : <FiFileText />} {on('prepare') ? BUSY_TEXT.prepare : 'Generate tailored resume'}
+          </button>
+        </Step>
+        <Step done={!!letter} title="Cover letter" text="Written from your resume only. Check it before you send it.">
+          <button type="button" onClick={() => run('cover_letter')} disabled={on('cover_letter') || !resumeId} className={STEP_BTN}>
+            {on('cover_letter') ? <FiLoader className="animate-spin" /> : <FiZap />} {on('cover_letter') ? BUSY_TEXT.cover_letter : letter ? 'Write again' : 'Generate cover letter'}
+          </button>
+        </Step>
+        <Step title="Apply" text="Send your application on the company’s site.">
+          <a href={job.url} target="_blank" rel="noreferrer" className={STEP_BTN}>Open application page <FiExternalLink /></a>
+        </Step>
+        <Step done={tracked} title="Track it" text="After you apply, add it to Applications to follow its status.">
+          {tracked ? (
+            <Link to="/applications" className={STEP_BTN}>Open Applications</Link>
+          ) : (
+            <button type="button" onClick={track} disabled={tracking} className={STEP_BTN}>
+              {tracking && <FiLoader className="animate-spin" />} I applied, add to my applications
+            </button>
+          )}
+        </Step>
+      </ol>
+      {!resumeId && <p className="text-[12px] text-muted"><Link to="/resume" className="underline underline-offset-2 hover:text-ink">Upload a resume</Link> to tailor it and write a cover letter.</p>}
+
+      {letter && (
+        <section className="drop-in space-y-3">
+          <div className="flex items-center justify-between gap-3">
+            <h3 className="text-[13px] font-medium">Cover letter</h3>
+            <button type="button" onClick={copy} className="inline-flex items-center gap-1 text-[12px] text-muted hover:text-ink">
+              <FiCopy /> {copied ? 'Copied' : 'Copy'}
+            </button>
+          </div>
+          <p className="rounded-lg border border-line p-4 text-[13px] leading-relaxed whitespace-pre-line">{letter.letter}</p>
+          <Block title="Add these if they’re true" show={letter.add_if_true?.length}><Bullets items={letter.add_if_true} /></Block>
+        </section>
+      )}
     </div>
   )
 }

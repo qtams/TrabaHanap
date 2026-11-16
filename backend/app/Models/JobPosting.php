@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Auth;
  */
 class JobPosting extends Model
 {
-    private const MINE = ['saved_at', 'analysis', 'compatibility', 'resume_comparison', 'compared_resume_id'];
+    private const MINE = ['saved_at', 'analysis', 'compatibility', 'resume_comparison', 'compared_resume_id', 'cover_letter'];
 
     protected $fillable = [
         'source', 'external_id', 'title', 'company', 'company_logo', 'location', 'work_setup', 'employment_type',
@@ -66,4 +66,6 @@ class JobPosting extends Model
     protected function getResumeComparisonAttribute() { return $this->mine?->resume_comparison; }
 
     protected function getComparedResumeIdAttribute() { return $this->mine?->compared_resume_id; }
+
+    protected function getCoverLetterAttribute() { return $this->mine?->cover_letter; }
 }

@@ -139,9 +139,24 @@ class JobFinderController extends Controller
 
     public function compare(Request $request, JobPosting $job, JobAi $ai)
     {
+        $resume = $this->extractedResume($request);
+
+        return $job->remember(['resume_comparison' => $ai->compareResume($job, $resume->data), 'compared_resume_id' => $resume->id]);
+    }
+
+    public function coverLetter(Request $request, JobPosting $job, JobAi $ai)
+    {
+        $resume = $this->extractedResume($request);
+
+        return $job->remember(['cover_letter' => [...$ai->coverLetter($job, $resume->data), 'resume_id' => $resume->id]]);
+    }
+
+    // Resume is scoped to the signed-in user (BelongsToUser), so another user's id is a 404.
+    private function extractedResume(Request $request): Resume
+    {
         $resume = Resume::findOrFail($request->validate(['resume_id' => ['required', 'integer']])['resume_id']);
         abort_unless($resume->data, 422, 'Extract that resume\'s information first (My Resume).');
 
-        return $job->remember(['resume_comparison' => $ai->compareResume($job, $resume->data), 'compared_resume_id' => $resume->id]);
+        return $resume;
     }
 }

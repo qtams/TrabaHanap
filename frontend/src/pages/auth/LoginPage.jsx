@@ -1,31 +1,34 @@
 import { useState } from 'react'
-import { Navigate, useLocation, useNavigate } from 'react-router-dom'
+import { Navigate, useLocation } from 'react-router-dom'
 import { FiAlertCircle, FiEye, FiEyeOff, FiLoader } from 'react-icons/fi'
 import * as authApi from '../../api/auth.js'
 import { errorMessage } from '../../api/resumes.js'
 import { useAuth } from '../../auth/context.js'
 import ThemeToggle from '../../components/ThemeToggle.jsx'
+import { Wordmark } from '../../components/Brand.jsx'
 
 const INPUT = 'w-full rounded-md border border-line bg-surface px-3 py-2.5 text-[14px] outline-none placeholder:text-subtle focus:border-subtle'
 
 export default function LoginPage() {
   const { user, setUser } = useAuth()
-  const navigate = useNavigate()
   const from = useLocation().state?.from ?? '/'
   const [form, setForm] = useState({ login: '', password: '', remember: true })
   const [show, setShow] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [signedIn, setSignedIn] = useState(false) // just signed in here (not already signed in)
 
-  if (user) return <Navigate to={from} replace />
+  // One redirect for both cases; a fresh sign-in carries state.intro, so MainLayout plays the intro.
+  if (user) return <Navigate to={from} replace state={signedIn ? { intro: true } : undefined} />
 
   async function submit(e) {
     e.preventDefault()
     setBusy(true)
     setError('')
     try {
-      setUser(await authApi.login(form.login.trim(), form.password, form.remember))
-      navigate(from, { replace: true })
+      const me = await authApi.login(form.login.trim(), form.password, form.remember)
+      setSignedIn(true)
+      setUser(me)
     } catch (err) {
       setError(errorMessage(err))
     } finally {
@@ -38,10 +41,7 @@ export default function LoginPage() {
       <div className="absolute top-4 right-4"><ThemeToggle /></div>
 
       <div className="drop-in w-full max-w-[360px]">
-        <div className="flex items-center gap-2.5">
-          <span className="grid size-8 place-items-center rounded-md bg-ink text-[14px] font-semibold text-on-ink">T</span>
-          <span className="text-[15px] font-semibold tracking-tight">TrabaHanap</span>
-        </div>
+        <div className="flex items-center"><Wordmark className="h-8" /></div>
         <h1 className="mt-8 text-[22px] font-semibold tracking-tight">Sign in</h1>
         <p className="mt-1 text-[13px] text-muted">Your job search, in one place.</p>
 

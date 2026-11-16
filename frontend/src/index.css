@@ -16,6 +16,7 @@
   --color-line: #ebebeb;     /* borders, dividers */
   --color-hover: #f5f5f5;    /* hover and active backgrounds */
   --color-online: #16a34a;   /* API status dot */
+  --color-series: #2a78d6;   /* charts: the one data colour (Analytics bars) */
 }
 
 .dark {
@@ -27,11 +28,17 @@
   --color-line: #232323;
   --color-hover: #1a1a1a;
   --color-online: #22c55e;
+  --color-series: #3987e5;
 }
 
 body {
   @apply bg-surface font-sans text-ink antialiased;
 }
+
+/* SweetAlert2 dialogs (lib/alerts.js): the same backdrop as the side panels. `body` beats the
+   library's own stylesheet, which it injects after ours. */
+body .swal2-container.swal2-backdrop-show { background: rgb(0 0 0 / 0.25); }
+body.dark .swal2-container.swal2-backdrop-show, .dark body .swal2-container.swal2-backdrop-show { background: rgb(0 0 0 / 0.5); }
 
 /* react-toastify follows the palette too. */
 :root {
@@ -121,7 +128,125 @@ body {
   #print-root .paper-page { padding: 0 !important; min-height: 0 !important; background-image: none !important; }
 }
 
+/* Page skeleton (MainLayout <main>, first 2 s of every page; sidebar and header stay as they are):
+   the page keeps its real layout and outlines (cards, tables, fields); all text and icons are hidden,
+   and only the innermost elements (the ones holding text or an icon, no blocks inside) become pulsing
+   bars, painted inside their padding, so a table cell or a stat card shows a bar, not a grey slab.
+   Unlayered, so it beats Tailwind's utility classes without !important. */
+.skeleton { pointer-events: none; user-select: none; }
+.skeleton, .skeleton * { color: transparent; box-shadow: none; }
+/* Text: one bar per line of text, with a gap above and below it (0.22 of the line height each), so
+   lines stacked with no margin still read as separate bars instead of one slab. */
+.skeleton :is(h1, h2, h3, h4, p, a, button, label, li, dt, dd, span, small, strong, em, b, code, th, td):not(:has(:is(div, section, p, ul, ol, dl, li, table, h1, h2, h3, h4, span, svg, img, a, button, label, input, select, textarea))) {
+  background: repeating-linear-gradient(to bottom, transparent 0 0.22lh, var(--color-hover) 0.22lh 0.78lh, transparent 0.78lh 1lh) content-box;
+  border-radius: 4px;
+  animation: skeleton-pulse 1.1s ease-in-out infinite;
+}
+/* Icons, pictures, fields and empty shapes (status dots, bar fills): one solid block. */
+.skeleton :is(svg, img, input, select, textarea, span:empty, li:empty) {
+  background: var(--color-hover) content-box;
+  border-radius: 6px;
+  animation: skeleton-pulse 1.1s ease-in-out infinite;
+}
+.skeleton :is(span:empty, li:empty).rounded-full { border-radius: 9999px; }
+/* Text blocks: a bar as long as the text, not the full width. */
+.skeleton :is(h1, h2, h3, h4, p, dt, dd):not(:has(:is(div, p, ul, ol, table))) { width: fit-content; max-width: 100%; }
+/* Coloured and black blocks (buttons, chips, tinted rows, bars) go neutral like everything else. */
+.skeleton :is(.bg-ink, .bg-series, [class*="bg-blue-"], [class*="bg-red-"], [class*="bg-amber-"], [class*="bg-green-"], [class*="bg-emerald-"]) { background-color: var(--color-hover); }
+.skeleton .cal-chip { background: var(--color-hover); }
+.skeleton img { object-position: -9999px -9999px; }
+.skeleton ::placeholder { color: transparent; }
+@keyframes skeleton-pulse {
+  50% { opacity: 0.55; }
+}
+/* When the skeleton goes, the real page drops in. */
+.revealed { animation: drop-in 280ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+
 @media (prefers-reduced-motion: reduce) {
   /* Keep a tiny duration so react-toastify still gets its animationend event. */
-  .drop-in, .drop-out, .slide-in, .fade-in { animation-duration: 1ms; }
+  .drop-in, .drop-out, .slide-in, .fade-in, .revealed { animation-duration: 1ms; }
+  .skeleton * { animation: none; }
 }
+
+/* Calendar (pages/calendar): an event is a light tint of its kind's colour (--c) with a 2px stripe on
+   the left. Google's own events are hollow, so the user's career events stand out. A clash gets a red ring. */
+.cal-chip { background: color-mix(in srgb, var(--c) 10%, var(--color-surface)); box-shadow: inset 2px 0 0 var(--c); }
+.cal-chip:hover { background: color-mix(in srgb, var(--c) 16%, var(--color-surface)); }
+.cal-chip.is-google { background: var(--color-surface); box-shadow: inset 0 0 0 1px var(--color-line), inset 2px 0 0 var(--c); }
+.cal-chip.is-google:hover { background: var(--color-hover); }
+/* An interview time offered but not confirmed yet: dashed, lighter. */
+.cal-chip.is-tentative { background: color-mix(in srgb, var(--c) 5%, var(--color-surface)); outline: 1px dashed var(--c); outline-offset: -1px; }
+.cal-chip.is-clash { outline: 1.5px solid #dc2626; outline-offset: -1.5px; }
+.cal-chip.is-done { opacity: 0.6; }
+
+/* Intro after sign-in (components/IntroLoader.jsx, from animationcode.jsx): the tie drops in, the letters
+   pop up, the magnifier scans the word and parks as the "p", then it all fades and the page drops in.
+   Colours follow the app's theme (.dark), not the computer's setting. */
+#th-loader {
+  --th-bg: var(--color-surface);
+  position: fixed; inset: 0; z-index: 100;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background: var(--th-bg);
+  transition: opacity .55s ease, visibility .55s ease;
+}
+.dark #th-loader .navy { filter: brightness(0) invert(1); }
+#th-loader .th-stage {
+  position: relative; width: min(72vw, 520px); aspect-ratio: 2008 / 395;
+  transition: transform .55s cubic-bezier(.5, 0, .75, 0), opacity .45s ease;
+}
+#th-loader .th-p, #th-loader .th-mag-in img { position: absolute; display: block; user-select: none; -webkit-user-drag: none; }
+
+/* 1. The necktie drops from the top and bounces to rest, then sways */
+#th-loader .th-tie {
+  transform-origin: 50% 8%;
+  animation: th-tie-in 1s cubic-bezier(.3, 0, .7, 1) both, th-tie-sway 2.8s ease-in-out 1.1s infinite;
+}
+@keyframes th-tie-in {
+  0%   { opacity: 0; transform: translateY(-320%); animation-timing-function: cubic-bezier(.5, 0, 1, .6); }
+  15%  { opacity: 1; }
+  55%  { transform: translateY(0) scaleY(.9); animation-timing-function: ease-out; }
+  72%  { transform: translateY(-14%) scaleY(1.03); animation-timing-function: ease-in; }
+  86%  { transform: translateY(0) scaleY(.97); }
+  100% { opacity: 1; transform: translateY(0) scaleY(1); }
+}
+@keyframes th-tie-sway { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(3deg); } 75% { transform: rotate(-3deg); } }
+
+/* 2. The letters pop up one by one */
+#th-loader .th-l { animation: th-l-in .5s cubic-bezier(.2, .9, .3, 1.35) both; animation-delay: calc(.45s + var(--i) * .06s); }
+@keyframes th-l-in { 0% { opacity: 0; transform: translateY(55%) scale(.8); } 100% { opacity: 1; transform: translateY(0) scale(1); } }
+
+/* 3. The magnifier appears over the first letter, scans across the word, then parks as the "p" */
+#th-loader .th-mag { z-index: 2; animation: th-mag-scan 1.9s cubic-bezier(.45, .05, .55, .95) 1.5s both; }
+@keyframes th-mag-scan { 0% { transform: translateX(-662.6%); } 100% { transform: translateX(0); } }
+#th-loader .th-mag-in {
+  position: absolute; inset: 0; transform-origin: 50% 35%;
+  filter: drop-shadow(0 0 2px var(--th-bg)) drop-shadow(0 0 2px var(--th-bg));
+  animation: th-mag-in .5s cubic-bezier(.2, .9, .3, 1.3) 1.05s both, th-mag-park .55s cubic-bezier(.3, .8, .3, 1.2) 3.10s forwards, th-search 2.4s ease-in-out 3.70s infinite;
+}
+@keyframes th-mag-in { 0% { opacity: 0; transform: scale(.2); } 100% { opacity: 1; transform: scale(1.7); } }
+@keyframes th-mag-park { 0% { transform: scale(1.7); } 100% { transform: scale(1); } }
+@keyframes th-search {
+  0%, 100% { transform: translate(0, 0) rotate(0); } 25% { transform: translate(3%, -3%) rotate(5deg); }
+  50% { transform: translate(4%, 2%) rotate(0deg); } 75% { transform: translate(-2%, 3%) rotate(-5deg); }
+}
+/* The glass shows an enlarged copy of the letters underneath it */
+#th-loader .th-lens { position: absolute; border-radius: 50%; overflow: hidden; background: var(--th-bg); }
+#th-loader .th-zoom { position: absolute; inset: 0; transform: scale(.78); }
+#th-loader .th-copy { position: absolute; animation: th-copy-scan 1.9s cubic-bezier(.45, .05, .55, .95) 1.5s both; }
+#th-loader .th-copy img { position: absolute; display: block; }
+@keyframes th-copy-scan { 0% { transform: translateX(77.875%); } 100% { transform: translateX(0); } }
+#th-loader .th-arc { animation: th-glint 2.4s ease-in-out 3.70s infinite; }
+@keyframes th-glint { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+@keyframes th-fade { from { opacity: 0; } to { opacity: 1; } }
+
+/* 4. Exit: zooms slightly and fades, then the app shows */
+#th-loader.th-done { opacity: 0; visibility: hidden; pointer-events: none; }
+#th-loader.th-done .th-stage { transform: scale(1.12); opacity: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  #th-loader .th-p, #th-loader .th-mag-in, #th-loader .th-copy, #th-loader .th-arc { animation: th-fade .4s ease both !important; }
+}
+
+/* AOS entrances (MainLayout, Sidebar, Header): an element AOS animates skips its own drop-in, so the two
+   don't fight (e.g. the dashboard's staggered blocks). */
+[data-aos].drop-in { animation: none; }
