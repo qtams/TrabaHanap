@@ -99,17 +99,33 @@ class JobAi extends ClaudeService
         );
     }
 
-    /** A cover letter for this job from one resume version. Only facts the resume shows. */
+    /** A cover letter for this job posting from one resume version (AI Job Finder), in the user's saved style. */
     public function coverLetter(JobPosting $job, array $resume): array
     {
+        $w = AiSettings::for()['writing'];
+
+        return $this->letter($this->posting($job), $resume, $w['letter_tone'], $w['letter_length']);
+    }
+
+    /**
+     * A cover letter for any job (Cover Letters page, AI Job Finder). $job: the posting as text. Only facts the
+     * resume shows. $tone: formal | warm | direct; $length: short | standard | long; $instruction: the user's change.
+     */
+    public function letter(string $job, array $resume, string $tone, string $length, ?string $instruction = null): array
+    {
+        $tones = ['formal' => 'formal and respectful', 'warm' => 'warm, friendly but professional', 'direct' => 'direct and confident, no filler'];
+        $words = ['short' => 'about 150-200 words', 'standard' => 'about 250-300 words', 'long' => 'about 350-400 words'];
+
         return $this->ask(
-            system: <<<'TXT'
-                You write a cover letter for a job seeker in the Philippines, for the job posting given.
-                Use only facts from the resume: never invent experience, numbers, skills, employers or dates. Plain, warm, professional English; about 250-350 words; no placeholders like [Company Address].
-                Open with the role, show two or three real, relevant points from the resume, close with availability for an interview. Sign with the resume's name.
+            system: <<<TXT
+                You write a cover letter for a job seeker in the Philippines, for the job given. It must fit on one page.
+                Tone: {$tones[$tone]}. Length: {$words[$length]}.
+                Use only facts from the resume: never invent experience, numbers, skills, employers or dates. The letter must be ready to send: never write placeholders or square brackets. If the company isn't named, write to "the hiring team".
+                Open with the role, show two or three real, relevant points from the resume, close with availability for an interview. Sign with the resume's name, phone and email.
                 add_if_true lists facts that would strengthen the letter but the resume doesn't show (the candidate adds them only if they're true).
                 TXT,
-            content: [['type' => 'text', 'text' => "<resume>\n".json_encode($resume, JSON_PRETTY_PRINT)."\n</resume>\n\n".$this->posting($job)."\n\nWrite my cover letter for this job."]],
+            content: [['type' => 'text', 'text' => "<resume>\n".json_encode($resume, JSON_PRETTY_PRINT)."\n</resume>\n\n{$job}"
+                .($instruction ? "\n\n<my_instruction>\n{$instruction}\n</my_instruction>" : '')."\n\nWrite my cover letter for this job."]],
             schema: self::object([
                 'letter' => self::STR,
                 'add_if_true' => self::STRS,

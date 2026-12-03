@@ -5,12 +5,14 @@ import { SiGmail } from 'react-icons/si'
 import * as assistantApi from '../../api/assistant.js'
 import { errorMessage } from '../../api/resumes.js'
 import { confirm } from '../../lib/alerts.js'
+import { cached, remember } from '../../lib/pageCache.js'
 import { toast } from '../../lib/toast.js'
 import { timeAgo } from '../jobs/labels.js'
 import { CATEGORIES, shortDate } from './labels.js'
 import ComposePanel from './ComposePanel.jsx'
 import DraftsView from './DraftsView.jsx'
 import ThreadPanel from './ThreadPanel.jsx'
+import Loading from '../../components/Loading.jsx'
 
 // A. Connection line: which Gmail, and whether replies can be sent from here.
 function Connection({ gmail }) {
@@ -35,7 +37,7 @@ function Row({ t, archived, onOpen, onArchive, onDelete }) {
   const unseen = !t.seen_at // their new message, not opened yet
   return (
     <li className="group relative">
-      <div className="absolute top-1/2 right-4 z-10 flex -translate-y-1/2 gap-1 transition-opacity sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100 motion-reduce:transition-none">
+      <div className="absolute top-1/2 right-4 z-10 hidden -translate-y-1/2 gap-1 transition-opacity sm:flex sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100 motion-reduce:transition-none">
         <button type="button" onClick={() => onArchive(t)} title={archived ? 'Move to inbox' : 'Archive'} aria-label={`${archived ? 'Move to inbox' : 'Archive'}: ${t.subject}`} className={ROW_ACTION}>
           {archived ? <FiInbox /> : <FiArchive />}
         </button>
@@ -43,7 +45,7 @@ function Row({ t, archived, onOpen, onArchive, onDelete }) {
           <FiTrash2 />
         </button>
       </div>
-      <button type="button" onClick={() => onOpen(t)} className={`relative grid w-full grid-cols-[1fr_auto] gap-x-4 px-5 py-3.5 pr-24 text-left hover:bg-hover/60 focus-visible:bg-hover/60 focus-visible:outline-none sm:pr-5 ${unseen ? 'bg-blue-50/40 dark:bg-blue-950/15' : ''}`}>
+      <button type="button" onClick={() => onOpen(t)} className={`relative grid w-full grid-cols-[1fr_auto] gap-x-3 px-4 py-3.5 text-left sm:gap-x-4 sm:px-5 hover:bg-hover/60 focus-visible:bg-hover/60 focus-visible:outline-none ${unseen ? 'bg-blue-50/40 dark:bg-blue-950/15' : ''}`}>
         {t.needs_reply && <span aria-hidden="true" className="absolute inset-y-2 left-0 w-0.5 rounded-full bg-blue-600" />}
         <span className="min-w-0">
           <span className="flex items-center gap-2">
@@ -69,7 +71,7 @@ function Row({ t, archived, onOpen, onArchive, onDelete }) {
 }
 
 export default function AssistantPage() {
-  const [inbox, setInbox] = useState(null) // { threads, counts, needs_reply, gmail }
+  const [inbox, setInbox] = useState(() => cached('inbox:false')) // { threads, counts, needs_reply, gmail }
   const [category, setCategory] = useState('all')
   const [onlyReply, setOnlyReply] = useState(false)
   const [query, setQuery] = useState('')
@@ -97,7 +99,7 @@ export default function AssistantPage() {
     setView(v)
     setOnlyReply(false)
   }
-  const load = useCallback(() => assistantApi.getInbox({ archived }).then(setInbox, (err) => { toast.error(errorMessage(err)); setInbox({ threads: [], counts: {}, needs_reply: 0, archived_count: 0, gmail: null }) }), [archived])
+  const load = useCallback(() => assistantApi.getInbox({ archived }).then(remember(`inbox:${archived}`)).then(setInbox, (err) => { toast.error(errorMessage(err)); setInbox({ threads: [], counts: {}, needs_reply: 0, archived_count: 0, gmail: null }) }), [archived])
   useEffect(() => { load() }, [load])
 
   // Archive / delete: gone from the list at once, with Undo in the toast (no "are you sure" dialogs).
@@ -249,7 +251,7 @@ export default function AssistantPage() {
       {archived && <p className="-mt-3 text-[12px] text-muted">Archived conversations come back to the inbox when the employer writes again.</p>}
 
       {inbox === null ? (
-        <p className="flex items-center gap-2 text-[13px] text-muted"><FiLoader className="animate-spin" /> Loading conversations…</p>
+        <Loading>Loading conversations…</Loading>
       ) : threads.length ? (
         <ul key={`${category}-${onlyReply}-${archived}`} className="drop-in divide-y divide-line overflow-hidden rounded-xl border border-line">
           {threads.map((t) => <Row key={t.id} t={t} archived={archived} onOpen={openThread} onArchive={archive} onDelete={remove} />)}

@@ -10,7 +10,7 @@ export async function downloadDocx(data, fileName, paper) {
   const FONT = 'Calibri'
   const text = (t, opts = {}) => new TextRun({ text: t ?? '', font: FONT, size: 21, ...opts }) // 10.5 pt
   const muted = (t) => text(t, { color: '555555' })
-  const RIGHT = paper.twips[0] - 864 * 2 // right tab stop at the text width, in twips
+  const RIGHT = paper.twips[0] - 720 * 2 // right tab stop at the text width, in twips
 
   const heading = (t) => new Paragraph({
     children: [text(t.toUpperCase(), { bold: true, size: 19, color: '333333' })],
@@ -82,7 +82,7 @@ export async function downloadDocx(data, fileName, paper) {
       properties: {
         page: {
           size: { width: paper.twips[0], height: paper.twips[1] },
-          margin: { top: 864, bottom: 864, left: 864, right: 864 }, // 0.6 in, as when printing
+          margin: { top: 720, bottom: 720, left: 720, right: 720 }, // 0.5 in (MARGIN), as when printing
         },
       },
       children: body,

@@ -6,6 +6,7 @@ import { NAV_ITEMS } from './layouts/navigation.js'
 import AnalyticsPage from './pages/analytics/AnalyticsPage.jsx'
 import AiSettingsPage from './pages/settings/AiSettingsPage.jsx'
 import CalendarPage from './pages/calendar/CalendarPage.jsx'
+import CoverLettersPage from './pages/coverLetters/CoverLettersPage.jsx'
 import ComingSoon from './pages/ComingSoon.jsx'
 import Dashboard from './pages/Dashboard.jsx'
 import NotFound from './pages/NotFound.jsx'
@@ -21,7 +22,7 @@ import ResumePage from './pages/resume/ResumePage.jsx'
 import UsersPage from './pages/users/UsersPage.jsx'
 
 // Built pages go here, keyed by path; every other menu item shows <ComingSoon />.
-const PAGES = { '/': <Dashboard />, '/resume': <ResumePage />, '/profile': <ProfilePage />, '/job-finder': <JobFinderPage />, '/integrations': <IntegrationsPage />, '/applications': <ApplicationsPage />, '/gmail-assistant': <AssistantPage />, '/interviews': <InterviewsPage />, '/calendar': <CalendarPage />, '/analytics': <AnalyticsPage />, '/ai-settings': <AiSettingsPage />, '/users': <UsersPage /> }
+const PAGES = { '/': <Dashboard />, '/resume': <ResumePage />, '/cover-letters': <CoverLettersPage />, '/profile': <ProfilePage />, '/job-finder': <JobFinderPage />, '/integrations': <IntegrationsPage />, '/applications': <ApplicationsPage />, '/gmail-assistant': <AssistantPage />, '/interviews': <InterviewsPage />, '/calendar': <CalendarPage />, '/analytics': <AnalyticsPage />, '/ai-settings': <AiSettingsPage />, '/users': <UsersPage /> }
 
 // Signed-in users only; the login page sends them back where they were going.
 function RequireAuth({ children }) {

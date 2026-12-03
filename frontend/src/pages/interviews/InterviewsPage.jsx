@@ -6,7 +6,8 @@ import { errorMessage } from '../../api/resumes.js'
 import { confirm } from '../../lib/alerts.js'
 import { toast } from '../../lib/toast.js'
 import InterviewPanel from './InterviewPanel.jsx'
-import { STATUSES, TYPES, inZone, isPast } from './labels.js'
+import { TYPES, statusOf, inZone, isPast } from './labels.js'
+import Loading from '../../components/Loading.jsx'
 
 // A. Overview; each number filters the list.
 const STATS = [['total', 'Total'], ['upcoming', 'Upcoming'], ['completed', 'Completed'], ['rescheduled', 'Rescheduled'], ['cancelled', 'Cancelled']]
@@ -21,20 +22,27 @@ const TYPE_ICON = { video: FiVideo, phone: FiPhone, onsite: FiMapPin, assessment
 
 // Needs a reply first, then what's coming (soonest first), then the past (latest first).
 function order(list) {
-  const rank = (i) => (i.status === 'invited' ? 0 : ['confirmed'].includes(i.status) && !isPast(i.starts_at) ? 1 : 2)
+  const rank = (i) => (i.status === 'invited' && !i.thread?.last_from_me ? 0 : ['invited', 'confirmed'].includes(i.status) && !isPast(i.starts_at) ? 1 : 2)
   return [...list].sort((a, b) => rank(a) - rank(b) || (rank(a) === 2 ? -1 : 1) * (new Date(a.starts_at ?? 8.64e15) - new Date(b.starts_at ?? 8.64e15)))
 }
 
 function Row({ i, onOpen }) {
-  const [label, dot] = STATUSES[i.status]
+  const [label, dot] = statusOf(i)
   const Icon = TYPE_ICON[i.type] ?? FiClock
   const free = (i.options ?? []).filter((o) => !isPast(o.starts_at))
   const past = i.status === 'completed' || i.status === 'cancelled'
+  const badges = (
+    <>
+      <span className="inline-flex items-center gap-1.5"><span className={`size-1.5 rounded-full ${dot}`} /> {label}</span>
+      {i.thread?.draft && <span className="rounded bg-blue-50 px-1.5 py-0.5 font-medium text-blue-700 dark:bg-blue-950/50 dark:text-blue-300">Reply ready</span>}
+      {i.rescheduled > 0 && <span className="text-amber-700 dark:text-amber-400">Rescheduled</span>}
+    </>
+  )
   return (
     <li>
-      <button type="button" onClick={() => onOpen(i)} className={`flex w-full items-center gap-4 px-5 py-3.5 text-left hover:bg-hover/60 focus-visible:bg-hover/60 focus-visible:outline-none ${past ? 'text-muted' : ''}`}>
+      <button type="button" onClick={() => onOpen(i)} className={`flex w-full items-center gap-3 px-4 py-3.5 text-left sm:gap-4 sm:px-5 hover:bg-hover/60 focus-visible:bg-hover/60 focus-visible:outline-none ${past ? 'text-muted' : ''}`}>
         {/* The day, like a calendar page; "?" while no time is set. */}
-        <span className={`grid w-12 shrink-0 place-items-center rounded-lg border py-1.5 ${i.status === 'invited' ? 'border-blue-200 bg-blue-50/60 dark:border-blue-900 dark:bg-blue-950/30' : 'border-line'}`}>
+        <span className={`grid w-12 shrink-0 place-items-center rounded-lg border py-1.5 ${i.status === 'invited' && !i.thread?.last_from_me ? 'border-blue-200 bg-blue-50/60 dark:border-blue-900 dark:bg-blue-950/30' : 'border-line'}`}>
           <span className="text-[11px] text-muted">{i.starts_at ? inZone(i.starts_at, i.timezone, 'month') : '—'}</span>
           <span className="text-[17px] leading-tight font-semibold tabular-nums">{i.starts_at ? inZone(i.starts_at, i.timezone, 'day') : '?'}</span>
         </span>
@@ -46,12 +54,10 @@ function Row({ i, onOpen }) {
             {i.starts_at ? `${inZone(i.starts_at, i.timezone, 'time')} · ${TYPES[i.type]}` : free.length ? `${free.length} time${free.length > 1 ? 's' : ''} offered · pick one` : TYPES[i.type]}
             {i.calendar_event_id && <FiCalendar title="In your calendar" className="ml-1 text-emerald-600" />}
           </span>
+          {/* Phones: the status sits under the details, so the title keeps the width. */}
+          <span className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] sm:hidden">{badges}</span>
         </span>
-        <span className="flex shrink-0 flex-col items-end gap-1 text-[12px]">
-          <span className="inline-flex items-center gap-1.5"><span className={`size-1.5 rounded-full ${dot}`} /> {label}</span>
-          {i.thread?.draft && <span className="rounded bg-blue-50 px-1.5 py-0.5 font-medium text-blue-700 dark:bg-blue-950/50 dark:text-blue-300">Reply ready</span>}
-          {i.rescheduled > 0 && <span className="text-amber-700 dark:text-amber-400">Rescheduled</span>}
-        </span>
+        <span className="hidden shrink-0 flex-col items-end gap-1 text-[12px] sm:flex">{badges}</span>
       </button>
     </li>
   )
@@ -127,10 +133,10 @@ export default function InterviewsPage() {
         </div>
       </div>
 
-      <div className="flex flex-wrap divide-x divide-line overflow-hidden rounded-xl border border-line">
+      <div className="flex snap-x divide-x divide-line overflow-x-auto rounded-xl border border-line [scrollbar-width:none] sm:overflow-hidden">
         {STATS.map(([key, label]) => (
           <button key={key} type="button" onClick={() => setFilter(key)} aria-pressed={filter === key}
-            className={`min-w-[110px] flex-1 px-4 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink/30 ${filter === key ? 'bg-hover' : 'hover:bg-hover/60'}`}>
+            className={`min-w-[104px] flex-1 shrink-0 snap-start px-4 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink/30 ${filter === key ? 'bg-hover' : 'hover:bg-hover/60'}`}>
             <span key={data?.stats?.[key]} className="drop-in block text-[20px] leading-tight font-semibold tabular-nums">{data?.stats?.[key] ?? 0}</span>
             <span className="mt-0.5 block text-[12px] text-muted">{label}</span>
           </button>
@@ -138,7 +144,7 @@ export default function InterviewsPage() {
       </div>
 
       {data === null ? (
-        <p className="flex items-center gap-2 text-[13px] text-muted"><FiLoader className="animate-spin" /> Loading interviews…</p>
+        <Loading>Loading interviews…</Loading>
       ) : shown.length ? (
         <ul key={filter} className="drop-in divide-y divide-line overflow-hidden rounded-xl border border-line">
           {shown.map((i) => <Row key={i.id} i={i} onOpen={setOpen} />)}

@@ -6,6 +6,7 @@ import { errorMessage } from '../../api/resumes.js'
 import { confirm } from '../../lib/alerts.js'
 import { toast } from '../../lib/toast.js'
 import { CATEGORIES, shortDate } from './labels.js'
+import Loading from '../../components/Loading.jsx'
 
 // One reply waiting for approval: what they wrote, the AI's reply (editable), and the decision.
 function DraftCard({ d, canSend, onOpen, onDone }) {
@@ -139,7 +140,7 @@ export default function DraftsView({ canSend, onOpen, onChanged }) {
     }
   }
 
-  if (!data) return <p className="flex items-center gap-2 text-[13px] text-muted"><FiLoader className="animate-spin" /> Loading drafts…</p>
+  if (!data) return <Loading>Loading drafts…</Loading>
 
   return (
     <div className="space-y-4">

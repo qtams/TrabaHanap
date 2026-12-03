@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { FaFilePdf, FaFileWord, FaPrint } from 'react-icons/fa6'
 import { FiChevronDown, FiDownload, FiLoader } from 'react-icons/fi'
+import { useAuth } from '../../../auth/context.js'
 import { toast } from '../../../lib/toast.js'
 import { PAPER, printResume } from '../resumeFile.js'
 import { downloadDocx } from '../resumeDocx.js'
@@ -8,10 +9,10 @@ import { downloadPdf } from '../resumePdf.js'
 
 const ITEMS = [
   {
-    key: 'pdf', icon: FaFilePdf, color: 'text-red-600', label: 'PDF document', hint: 'One page, ready to send or upload',
-    run: async ({ data, title, paper }) => {
-      const pages = await downloadPdf(data, title, PAPER[paper])
-      toast.success(pages > 1 ? `PDF downloaded (${pages} pages: too long to fit one).` : 'PDF downloaded.')
+    key: 'pdf', icon: FaFilePdf, color: 'text-red-600', label: 'PDF document', hint: 'Fits your page count, ready to send',
+    run: async ({ data, title, paper, pages }) => {
+      const used = await downloadPdf(data, title, PAPER[paper], pages)
+      toast.success(used > pages ? `PDF downloaded (${used} pages: too long to fit ${pages}).` : `PDF downloaded (${used} ${used === 1 ? 'page' : 'pages'}).`)
     },
   },
   {
@@ -23,12 +24,13 @@ const ITEMS = [
   },
   {
     key: 'print', icon: FaPrint, color: 'text-muted', label: 'Print', hint: 'Send it to a printer', divider: true,
-    run: ({ paper }) => printResume(paper),
+    run: ({ paper, pages }) => printResume(paper, pages),
   },
 ]
 
 /** "Download ▾": PDF, Word or print, on the chosen paper size. */
 export default function DownloadMenu({ data, title, paper, disabled }) {
+  const pages = useAuth().user?.ai_settings?.writing?.resume_pages ?? 1 // chosen next to Paper (PaperPicker)
   const [open, setOpen] = useState(false)
   const [working, setWorking] = useState(null) // key while a file is being made
   const ref = useRef(null)
@@ -48,7 +50,7 @@ export default function DownloadMenu({ data, title, paper, disabled }) {
     setOpen(false)
     setWorking(item.key)
     try {
-      await item.run({ data, title, paper })
+      await item.run({ data, title, paper, pages })
     } catch {
       toast.error(`Could not make the ${item.label.toLowerCase()}.`)
     } finally {
@@ -73,7 +75,7 @@ export default function DownloadMenu({ data, title, paper, disabled }) {
 
       {open && (
         <div role="menu" className="drop-in absolute right-0 z-30 mt-1.5 w-72 rounded-lg border border-line bg-surface p-1.5 shadow-lg">
-          <p className="px-2.5 pt-1 pb-1.5 text-[11px] text-subtle">On {PAPER[paper].label.toLowerCase()} paper ({PAPER[paper].hint})</p>
+          <p className="px-2.5 pt-1 pb-1.5 text-[11px] text-subtle">{pages} {pages === 1 ? 'page' : 'pages'} of {PAPER[paper].label.toLowerCase()} ({PAPER[paper].hint}), 0.5 in margins</p>
           {ITEMS.map((item) => (
             <div key={item.key}>
               {item.divider && <div className="my-1 h-px bg-line" />}

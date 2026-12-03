@@ -9,6 +9,7 @@ import SidePanel from '../../components/SidePanel.jsx'
 import { confirm } from '../../lib/alerts.js'
 import { toast } from '../../lib/toast.js'
 import GoogleApp from './GoogleApp.jsx'
+import Loading from '../../components/Loading.jsx'
 
 // Each service: brand logo (with its own colour), name, and one line on what it does for the user.
 const SERVICES = {
@@ -114,7 +115,7 @@ function CalendarSettings({ calendars, settings, onSave }) {
     setSaving(false)
   }
 
-  if (!calendars.length) return <p className="flex items-center gap-2 text-[13px] text-muted"><FiLoader className="animate-spin" /> Loading your calendars…</p>
+  if (!calendars.length) return <Loading>Loading your calendars…</Loading>
   return (
     <div className="space-y-3">
       <label className="block">
@@ -348,7 +349,7 @@ export default function IntegrationsPage() {
 
   const closeView = useCallback(() => setViewing(null), [])
 
-  if (!data) return <p className="flex items-center gap-2 text-[13px] text-muted"><FiLoader className="animate-spin" /> Loading integrations…</p>
+  if (!data) return <Loading>Loading integrations…</Loading>
 
   return (
     <div className="space-y-10">

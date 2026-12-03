@@ -8,11 +8,15 @@ import FilePreview from './component/FilePreview.jsx'
 import ResumeAnalysis from './component/ResumeAnalysis.jsx'
 import ResumeDocument from './component/ResumeDocument.jsx'
 import DownloadMenu from './component/DownloadMenu.jsx'
+import ResumeOptionsModal from './component/ResumeOptionsModal.jsx'
 import ResumeList from './component/ResumeList.jsx'
 import TailorForm from './component/TailorForm.jsx'
 import TailoringNotes from './component/TailoringNotes.jsx'
 import UploadDropzone from './component/UploadDropzone.jsx'
-import { ACCEPT, PAPER, aiKind, checkFile, savePaper, savedPaper } from './resumeFile.js'
+import { ACCEPT, PAGE_COUNTS, PAPER, aiKind, checkFile, savePaper, savedPaper } from './resumeFile.js'
+import { saveAiSettings } from '../../api/aiSettings.js'
+import { useAuth } from '../../auth/context.js'
+import Loading from '../../components/Loading.jsx'
 
 const BUSY_TEXT = {
   upload: 'Uploading…',
@@ -36,6 +40,11 @@ export default function ResumePage() {
   const [paper, setPaper] = useState(savedPaper) // letter (short bond) | a4 | legal (long bond)
   const choosePaper = (key) => { setPaper(key); savePaper(key) }
   const replaceInput = useRef(null)
+
+  // Build / Make it stronger first ask, step by step: pages, then paper size (ResumeOptionsModal).
+  const [asking, setAsking] = useState(null) // 'build' | 'improve'
+  const { user, setUser } = useAuth()
+  const pages = user?.ai_settings?.writing?.resume_pages ?? 1
 
   const selected = resumes?.find((r) => r.id === selectedId)
   const kind = selected ? aiKind(selected) : null // null = an uploaded file
@@ -152,7 +161,27 @@ export default function ResumePage() {
     toast.success('Tailored version created.')
   }
 
-  if (resumes === null) return <p className="text-[13px] text-muted">Loading…</p>
+  // The window's Start: keep the choices (pages are saved first, the AI reads them), then run it.
+  async function start({ pages: n, paper: key }) {
+    const action = asking
+    setAsking(null)
+    choosePaper(key)
+    if (n !== pages) {
+      try {
+        const next = await saveAiSettings({ writing: { resume_pages: n } })
+        setUser((u) => u && { ...u, ai_settings: next.settings })
+      } catch {
+        return toast.error('Could not save the page count. Try again.')
+      }
+    }
+    if (action === 'build') build()
+    else improve()
+  }
+  const optionsModal = asking && (
+    <ResumeOptionsModal action={asking} pages={pages} paper={paper} onStart={start} onClose={() => setAsking(null)} />
+  )
+
+  if (resumes === null) return <Loading>Loading…</Loading>
 
   if (resumes.length === 0) {
     return (
@@ -175,12 +204,13 @@ export default function ResumePage() {
               <li>Come back and build your resume.</li>
               <li>Download it as PDF or Word.</li>
             </ol>
-            <button onClick={build} disabled={!!busy} className={`${PRIMARY} mt-auto inline-flex items-center justify-center gap-1.5`}>
+            <button onClick={() => setAsking('build')} disabled={!!busy} className={`${PRIMARY} mt-auto inline-flex items-center justify-center gap-1.5`}>
               <FiStar /> Build my resume with AI
             </button>
           </div>
         </div>
         {busy && <p className="mt-4 flex items-center gap-2 text-[13px] text-muted"><FiLoader className="animate-spin" /> {BUSY_TEXT[busy]}</p>}
+        {optionsModal}
       </div>
     )
   }
@@ -195,11 +225,12 @@ export default function ResumePage() {
 
   return (
     <div className="grid gap-8 lg:grid-cols-[240px_1fr]">
+      {optionsModal}
       <aside className="space-y-3">
         <p className="px-1 text-[12px] font-medium text-subtle">Versions</p>
         <ResumeList resumes={resumes} selectedId={selectedId} onSelect={select} />
         <UploadDropzone compact onFile={upload} disabled={!!busy} label="Upload new version" />
-        <button onClick={build} disabled={!!busy} className={`${BTN} w-full justify-center`} title="Write a resume from your Professional Profile">
+        <button onClick={() => setAsking('build')} disabled={!!busy} className={`${BTN} w-full justify-center`} title="Write a resume from your Professional Profile">
           <FiStar /> Build one with AI
         </button>
       </aside>
@@ -274,7 +305,7 @@ export default function ResumePage() {
                 busy={!!busy}
                 onExtract={() => extract(selected.id)}
                 onAnalyze={analyze}
-                onImprove={improve}
+                onImprove={() => setAsking('improve')}
                 onTailor={tailor}
               />
             )}
@@ -313,10 +344,32 @@ function ImproveCard({ resume, busy, onImprove }) {
   )
 }
 
-// Paper size for the sheet, PDF and Word: short bond (Letter), A4, long bond (Legal).
+// Paper size for the sheet, PDF and Word: short bond (Letter), A4, long bond (Legal); and how many pages
+// the resume may fill (saved in AI Settings, so the AI writes to that length too).
 function PaperPicker({ value, onChange }) {
+  const { user, setUser } = useAuth()
+  const pages = user?.ai_settings?.writing?.resume_pages ?? 1
+  async function choosePages(n) {
+    setUser((u) => u && { ...u, ai_settings: { ...u.ai_settings, writing: { ...u.ai_settings?.writing, resume_pages: n } } })
+    try {
+      const next = await saveAiSettings({ writing: { resume_pages: n } })
+      setUser((u) => u && { ...u, ai_settings: next.settings })
+    } catch {
+      toast.error('Could not save the page count.')
+    }
+  }
   return (
     <div className="flex flex-wrap items-center gap-2">
+      <span className="text-[12px] text-subtle">Pages</span>
+      <div role="radiogroup" aria-label="Number of pages" className="inline-flex rounded-md border border-line p-0.5">
+        {PAGE_COUNTS.map((n) => (
+          <button key={n} type="button" role="radio" aria-checked={pages === n} onClick={() => choosePages(n)}
+            title={n === 1 ? 'Everything on one page (recommended)' : `Up to ${n} pages`}
+            className={`rounded px-2.5 py-1 text-[12px] tabular-nums transition-colors ${pages === n ? 'bg-ink font-medium text-on-ink' : 'text-muted hover:text-ink'}`}>
+            {n}
+          </button>
+        ))}
+      </div>
       <span className="text-[12px] text-subtle">Paper</span>
       <div role="radiogroup" aria-label="Paper size" className="inline-flex rounded-md border border-line p-0.5">
         {Object.entries(PAPER).map(([key, p]) => (
@@ -333,7 +386,7 @@ function PaperPicker({ value, onChange }) {
           </button>
         ))}
       </div>
-      <span className="text-[12px] text-subtle">{PAPER[value].hint}</span>
+      <span key={`${value}-${pages}`} className="drop-in text-[12px] text-subtle">{PAPER[value].hint} · 0.5 in margins</span>
     </div>
   )
 }
@@ -382,6 +435,7 @@ function TabContent({ tab, resume, tailored, previousScore, paper, onPaper, busy
         <div className="flex justify-end">
           <button onClick={onAnalyze} disabled={busy} className="text-[12px] text-muted underline-offset-4 hover:text-ink hover:underline">Analyze again</button>
         </div>
+        <PaperPicker value={paper} onChange={onPaper} />
         <ImproveCard resume={resume} busy={busy} onImprove={onImprove} />
         <ResumeAnalysis analysis={resume.analysis} previous={previousScore} />
       </div>
@@ -390,7 +444,13 @@ function TabContent({ tab, resume, tailored, previousScore, paper, onPaper, busy
 
   if (tab === 'tailor') {
     if (!resume.data) return needsExtract
-    return <TailorForm onSubmit={onTailor} busy={busy} />
+    return (
+      <div className="space-y-4">
+        {/* The tailored resume is written to fit this many pages. */}
+        <PaperPicker value={paper} onChange={onPaper} />
+        <TailorForm onSubmit={onTailor} busy={busy} />
+      </div>
+    )
   }
 
   return null

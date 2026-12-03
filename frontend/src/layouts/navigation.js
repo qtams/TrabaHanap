@@ -1,5 +1,5 @@
 import {
-  FiBarChart2, FiCalendar, FiClock, FiFileText, FiGrid, FiLink,
+  FiBarChart2, FiCalendar, FiClock, FiEdit3, FiFileText, FiGrid, FiLink,
   FiMail, FiSearch, FiSend, FiSliders, FiUser, FiUsers,
 } from 'react-icons/fi'
 
@@ -10,6 +10,7 @@ export const NAV_GROUPS = [
     label: 'Profile',
     items: [
       { label: 'My Resume', path: '/resume', icon: FiFileText },
+      { label: 'Cover Letters', path: '/cover-letters', icon: FiEdit3 },
       { label: 'My Professional Profile', path: '/profile', icon: FiUser },
     ],
   },

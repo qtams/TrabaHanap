@@ -41,6 +41,7 @@ class AiSettingsController extends Controller
             'writing.summary_style' => ['sometimes', Rule::in(AiSettings::SUMMARY_STYLES)],
             'writing.letter_tone' => ['sometimes', Rule::in(AiSettings::LETTER_TONES)],
             'writing.letter_length' => ['sometimes', Rule::in(AiSettings::LETTER_LENGTHS)],
+            'writing.resume_pages' => ['sometimes', 'integer', 'between:1,3'],
             'email' => ['sometimes', 'array'],
             'email.excluded_categories' => ['array'],
             'email.excluded_categories.*' => [Rule::in(EmailThread::CATEGORIES)],

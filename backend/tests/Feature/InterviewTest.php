@@ -107,6 +107,19 @@ class InterviewTest extends TestCase
         $this->postJson('/api/assistant/sync')->assertJsonPath('interviews', 0); // checked once, not read again
     }
 
+    public function test_company_research_uses_the_recruiter_domain_and_needs_a_company(): void
+    {
+        $ai = $this->mock(EmailAi::class);
+        $ai->shouldReceive('company')->once()->with('Acme', 'Web Developer', 'acme.ph')
+            ->andReturn(['text' => "## Overview\n- Makes widgets.", 'sources' => [['url' => 'https://acme.ph', 'title' => 'Acme']]]);
+        $i = Interview::create(['company' => 'Acme', 'position' => 'Web Developer', 'recruiter_email' => 'ana@acme.ph', 'status' => 'invited']);
+
+        $this->postJson("/api/interviews/{$i->id}/research")->assertOk()->assertJsonPath('research.sources.0.url', 'https://acme.ph');
+
+        $none = Interview::create(['company' => '', 'status' => 'invited']);
+        $this->postJson("/api/interviews/{$none->id}/research")->assertStatus(422);
+    }
+
     public function test_manual_interview_time_is_in_its_time_zone(): void
     {
         $this->postJson('/api/interviews', ['company' => 'Acme', 'starts_at' => '2026-12-01 09:00', 'timezone' => 'Asia/Manila'])

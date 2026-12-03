@@ -7,6 +7,7 @@ use App\Models\EmailMessage;
 use App\Models\EmailThread;
 use App\Models\Integration;
 use App\Models\IntegrationLog;
+use App\Models\Interview;
 use App\Models\Profile;
 use App\Models\Resume;
 use Illuminate\Support\Carbon;
@@ -145,7 +146,20 @@ class EmailAssistant
         }
 
         // Interview invitations, reschedules and cancellations go to the Interview Scheduler.
-        if (isset($update['analyzed_message_id']) && $thread->relevant && ! $lastFromMe && $thread->category === 'interview' && AiSettings::on('interview_detection')) {
+        // My own reply counts too while an interview waits for an answer (it may accept one of the times).
+        if (isset($update['analyzed_message_id']) && $thread->relevant && $thread->category === 'interview' && (! $lastFromMe || self::awaitingMe($thread))) {
+            $this->checkInterview($thread);
+        }
+    }
+
+    private static function awaitingMe(EmailThread $thread): bool
+    {
+        return Interview::where('email_thread_id', $thread->id)->where('status', 'invited')->exists();
+    }
+
+    private function checkInterview(EmailThread $thread): void
+    {
+        if (AiSettings::on('interview_detection')) {
             app(InterviewScheduler::class)->detect($thread);
         }
     }
@@ -265,6 +279,13 @@ class EmailAssistant
             'from_email' => $gmail->email, 'to' => $thread->sender_email, 'sent_at' => now(), 'body' => $body,
         ]);
         $thread->update(['needs_reply' => false, 'draft' => null, 'draft_notes' => null, 'gmail_draft_id' => null, 'last_message_at' => now(), 'analyzed_message_id' => $sent['id'] ?? null, 'last_from_me' => true, 'seen_at' => now()]);
+        if (self::awaitingMe($thread)) {
+            try {
+                $this->checkInterview($thread); // e.g. "I can do Tuesday 10 AM" confirms that time
+            } catch (\Throwable $e) {
+                report($e); // the email is already sent: don't show it as failed
+            }
+        }
 
         return $thread;
     }

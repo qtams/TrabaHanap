@@ -7,15 +7,18 @@ import { toast } from '../../lib/toast.js'
 import EventPanel from './EventPanel.jsx'
 import { KINDS, addDays, clashes, prepare, range, startOfDay, step } from './lib.js'
 import { AgendaView, MonthView, TimeGrid } from './Views.jsx'
+import Loading from '../../components/Loading.jsx'
 
 const VIEWS = [['month', 'Month', 'm'], ['week', 'Week', 'w'], ['day', 'Day', 'd'], ['agenda', 'Agenda', 'a']]
 
-// The last view used, per browser (a convenience; falls back to month).
+// The last view used, per browser (a convenience; falls back to month, or agenda on phones).
+const firstView = () => (window.matchMedia('(max-width: 639px)').matches ? 'agenda' : 'month')
+
 function savedView() {
   try {
-    return VIEWS.some(([v]) => v === localStorage.getItem('calendar.view')) ? localStorage.getItem('calendar.view') : 'month'
+    return VIEWS.some(([v]) => v === localStorage.getItem('calendar.view')) ? localStorage.getItem('calendar.view') : firstView()
   } catch {
-    return 'month'
+    return firstView()
   }
 }
 
@@ -125,7 +128,7 @@ export default function CalendarPage() {
       )}
 
       {feed === null ? (
-        <p className="flex items-center gap-2 text-[13px] text-muted"><FiLoader className="animate-spin" /> Loading calendar…</p>
+        <Loading>Loading calendar…</Loading>
       ) : (
         <div key={`${view}-${title}`} className="drop-in">
           {view === 'month' && <MonthView {...views} from={from} cursor={cursor} events={events} onNew={(day) => newAt(day)} onDay={openDay} />}

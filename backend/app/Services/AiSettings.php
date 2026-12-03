@@ -14,7 +14,8 @@ class AiSettings
 {
     public const DEFAULTS = [
         'automations' => ['gmail_sync' => true, 'auto_drafts' => true, 'interview_detection' => true, 'notifications' => true],
-        'writing' => ['default_resume_id' => null, 'summary_style' => 'balanced', 'letter_tone' => 'warm', 'letter_length' => 'standard'],
+        // resume_pages: how many pages a resume the AI writes should fill (1 = one short bond page).
+        'writing' => ['default_resume_id' => null, 'summary_style' => 'balanced', 'letter_tone' => 'warm', 'letter_length' => 'standard', 'resume_pages' => 1],
         'email' => ['excluded_categories' => []],
     ];
 
@@ -68,15 +69,14 @@ class AiSettings
             'warm' => 'Letters and emails: a warm, friendly but professional tone.',
             'direct' => 'Letters and emails: a direct, confident tone with no filler.',
         ][$w['letter_tone']];
-        $length = [
-            'short' => 'Cover letters: short, about 150 words.',
-            'standard' => 'Cover letters: about 250 words.',
-            'long' => 'Cover letters: about 350 words.',
-        ][$w['letter_length']];
+        // Cover letters get their tone and length directly (JobAi::letter), so they're not here.
 
         return match ($action) {
-            'writeSummary', 'tailor', 'writeResume' => "\nThe user's preference: {$summary}",
-            'coverLetter' => "\nThe user's preferences: {$tone} {$length}",
+            'writeSummary' => "\nThe user's preference: {$summary}",
+            // Whole resumes: also their length, for the page count chosen on My Resume (0.5 in margins).
+            'tailor', 'writeResume' => "\nThe user's preference: {$summary}\nLength: the resume must fit exactly "
+                .($n = (int) $w['resume_pages']).($n === 1 ? ' page' : ' pages').' of short bond paper (Letter) with 0.5 in margins, about '.($n * 450).' words'
+                .($n === 1 ? ': keep only the strongest, most relevant points.' : ': use the room for more detail, but never pad.').' Never drop a true fact the job asks for, and never add one.',
             'application', 'reply' => "\nThe user's preference: {$tone}",
             default => '',
         };

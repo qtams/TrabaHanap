@@ -160,7 +160,7 @@ export function AgendaView({ from, events, clash, onOpen }) {
   return (
     <div className="divide-y divide-line overflow-hidden rounded-xl border border-line">
       {days.map(({ day, list }) => (
-        <section key={dayKey(day)} className="grid grid-cols-[88px_1fr] sm:grid-cols-[120px_1fr]">
+        <section key={dayKey(day)} className="grid grid-cols-[72px_1fr] sm:grid-cols-[120px_1fr]">
           <div className="px-4 py-3">
             <span className={`block text-[22px] leading-none font-semibold tabular-nums ${sameDay(day, today) ? 'text-red-600' : ''}`}>{day.getDate()}</span>
             <span className="mt-1 block text-[12px] text-muted">{fmt(day, { weekday: 'short', month: 'short' })}</span>
@@ -168,7 +168,7 @@ export function AgendaView({ from, events, clash, onOpen }) {
           <ul className="divide-y divide-line border-l border-line">
             {list.map((e) => (
               <li key={e.id}>
-                <button type="button" onClick={() => onOpen(e)} className="grid w-full grid-cols-[92px_1fr] items-start gap-3 px-4 py-2.5 text-left hover:bg-hover/60">
+                <button type="button" onClick={() => onOpen(e)} className="grid w-full items-start gap-0.5 px-4 py-2.5 sm:grid-cols-[92px_1fr] sm:gap-3 text-left hover:bg-hover/60">
                   <span className="text-[12px] text-muted tabular-nums">{e.all_day ? 'All day' : `${timeLabel(e.start)} – ${timeLabel(e.end)}`}</span>
                   <span className="min-w-0">
                     <span className="flex items-center gap-2">

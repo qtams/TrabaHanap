@@ -1,4 +1,4 @@
-import { PAPER } from '../resumeFile.js'
+import { MARGIN, PAPER } from '../resumeFile.js'
 
 // The resume information laid out as a sheet of bond paper: always white, real proportions, margins,
 // and a faint line where each page ends. Also what gets printed for "Save as PDF" (.print-area).
@@ -34,7 +34,7 @@ export default function ResumeDocument({ data, paper = 'letter' }) {
   const contact = [c.email, c.phone, c.location, ...(c.links ?? [])].filter(Boolean)
   // Sizes scale with the sheet's width (cqw), so a narrow screen shows a smaller sheet, same shape.
   const page = `calc(100cqw * ${size.h / size.w})`
-  const margin = `calc(100cqw * ${0.6 / size.w})`
+  const margin = `calc(100cqw * ${MARGIN / size.w})`
 
   return (
     <div className="paper-desk rounded-lg bg-neutral-100 p-3 sm:p-8 dark:bg-neutral-900">

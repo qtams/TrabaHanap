@@ -190,4 +190,22 @@ class AssistantTest extends TestCase
             return $r['threadId'] === 'th1' && str_contains($mime, 'To: ana@acme.ph') && str_contains($mime, 'In-Reply-To: <m2@mail>');
         });
     }
+
+    public function test_my_reply_accepting_a_time_confirms_the_interview(): void
+    {
+        $this->connect(['https://www.googleapis.com/auth/gmail.readonly', EmailAssistant::COMPOSE]);
+        $thread = EmailThread::create(['thread_id' => 'th1', 'relevant' => true, 'category' => 'interview', 'subject' => 'Interview', 'sender_email' => 'ana@acme.ph', 'needs_reply' => true]);
+        $thread->messages()->create(['message_id' => 'm1', 'from_email' => 'ana@acme.ph', 'sent_at' => now(), 'body' => 'Tuesday 10 AM or 2 PM?']);
+        $i = \App\Models\Interview::create(['email_thread_id' => $thread->id, 'company' => 'Acme', 'status' => 'invited']);
+        Http::fake(['gmail.googleapis.com/*' => Http::response(['id' => 'sent1'])]);
+        $this->mock(EmailAi::class)->shouldReceive('interview')->once()->andReturn([
+            'kind' => 'scheduled', 'company' => 'Acme', 'position' => null, 'interviewer' => null, 'recruiter_email' => null, 'type' => 'video',
+            'meeting_link' => null, 'location' => null, 'timezone' => 'Asia/Manila', 'duration_minutes' => 60, 'slots' => [['date' => '2030-01-08', 'time' => '10:00']],
+        ]);
+
+        $this->postJson("/api/assistant/threads/{$thread->id}/send", ['draft' => 'Tuesday 10 AM works for me.'])->assertOk();
+
+        $this->assertSame('confirmed', $i->fresh()->status);
+        $this->assertSame('2030-01-08 02:00:00', $i->fresh()->starts_at->format('Y-m-d H:i:s'));
+    }
 }

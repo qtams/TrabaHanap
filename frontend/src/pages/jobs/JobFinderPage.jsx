@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import { FiExternalLink, FiLoader } from 'react-icons/fi'
+import { FiExternalLink } from 'react-icons/fi'
+import Loading from '../../components/Loading.jsx'
 import * as jobsApi from '../../api/jobs.js'
 import { errorMessage, listResumes } from '../../api/resumes.js'
 import { promptText } from '../../lib/alerts.js'
@@ -197,7 +198,7 @@ export default function JobFinderPage() {
               busy={searching}
               suggested={suggested}
             />
-            {results && (
+            {results && !searching && (
               <section key={results.search?.id ?? results.title} className="drop-in space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-[14px] font-medium">{results.title}</h3>
@@ -221,8 +222,8 @@ export default function JobFinderPage() {
                 />
               </section>
             )}
-            {!results && searching && (
-              <p className="flex items-center gap-2 text-[13px] text-muted"><FiLoader className="animate-spin" /> Finding jobs for your profile…</p>
+            {searching && (
+              <Loading>Finding jobs for you…</Loading>
             )}
             {!results && !searching && (
               <p className="text-[12px] text-muted">

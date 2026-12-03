@@ -9,6 +9,7 @@ import SidePanel from '../../components/SidePanel.jsx'
 import { confirm } from '../../lib/alerts.js'
 import { passwordAccepted } from '../../lib/password.js'
 import { toast } from '../../lib/toast.js'
+import Loading from '../../components/Loading.jsx'
 
 const ROLES = { user: 'User', admin: 'Admin' }
 const STATUSES = { active: 'Active', inactive: 'Inactive' }
@@ -169,7 +170,7 @@ export default function UsersPage() {
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
-        <label className="flex h-9 flex-1 items-center gap-2 rounded-md border border-line px-3 text-[13px] focus-within:border-subtle sm:max-w-xs">
+        <label className="flex h-9 w-full items-center gap-2 rounded-md border border-line px-3 text-[13px] focus-within:border-subtle sm:w-auto sm:max-w-xs sm:flex-1">
           <FiSearch className="text-subtle" />
           <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search name, username or email" className="w-full bg-transparent outline-none placeholder:text-subtle" />
         </label>
@@ -183,7 +184,7 @@ export default function UsersPage() {
       </div>
 
       {users === null ? (
-        <p className="text-[13px] text-muted">Loading…</p>
+        <Loading>Loading…</Loading>
       ) : (
         <div className="drop-in overflow-hidden rounded-lg border border-line">
           <table className="w-full text-left text-[13px]">

@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
 import { enterItems } from '../lib/entrance.js'
-import { FiArrowUpRight, FiBriefcase, FiCalendar, FiCheck, FiEdit3, FiLoader, FiMail, FiMapPin, FiVideo } from 'react-icons/fi'
+import { FiArrowUpRight, FiBriefcase, FiCalendar, FiCheck, FiEdit3, FiMail, FiMapPin, FiVideo } from 'react-icons/fi'
 import api from '../api/client.js'
 import { BarList, Columns, Funnel } from './analytics/Charts.jsx'
 import SourceMark from './applications/SourceMark.jsx'
@@ -9,6 +9,7 @@ import { METHODS, STATUSES } from './applications/labels.js'
 import { KINDS } from './calendar/lib.js'
 import { inZone } from './interviews/labels.js'
 import { timeAgo } from './jobs/labels.js'
+import Loading from '../components/Loading.jsx'
 
 // Things waiting on the user, in the order the server sends them (most urgent first).
 const ATTENTION = {
@@ -70,7 +71,7 @@ export default function Dashboard() {
   const ready = revealed && !!d
   useLayoutEffect(() => { if (ready && root.current) enterItems(root.current) }, [ready])
 
-  if (d === null) return <p className="flex items-center gap-2 text-[13px] text-muted"><FiLoader className="animate-spin" /> Loading your dashboard…</p>
+  if (d === null) return <Loading>Loading your dashboard…</Loading>
   if (d === false) return <p className="text-[13px] text-muted">The dashboard couldn’t load. Is the API running?</p>
 
   const s = d.stats
@@ -133,7 +134,7 @@ export default function Dashboard() {
             </span>
             <span className="text-[12px] text-subtle">{setupDone} of {SETUP.length} done</span>
           </div>
-          <ol className="grid divide-line sm:grid-cols-5 sm:divide-x max-sm:divide-y">
+          <ol className="grid divide-line max-xl:divide-y xl:grid-cols-5 xl:divide-x">
             {SETUP.map(([k, label, hint, to]) => (
               <li key={k}>
                 <Link to={to} className={`flex h-full gap-2.5 px-4 py-3 hover:bg-hover/60 ${d.setup[k] ? 'text-muted' : ''}`}>
@@ -154,13 +155,13 @@ export default function Dashboard() {
       <section className="drop-in grid grid-cols-2 overflow-hidden rounded-xl border border-line lg:grid-cols-4" style={delay(2)}>
         {stats.map(([label, n, sub, to], i) => (
           <Link key={label} to={to}
-            className={`group p-5 transition-colors hover:bg-hover/60 ${i % 2 ? 'border-l border-line' : ''} ${i > 1 ? 'border-t border-line lg:border-t-0' : ''} ${i === 2 ? 'lg:border-l' : ''}`}>
+            className={`group p-4 sm:p-5 transition-colors hover:bg-hover/60 ${i % 2 ? 'border-l border-line' : ''} ${i > 1 ? 'border-t border-line lg:border-t-0' : ''} ${i === 2 ? 'lg:border-l' : ''}`}>
             <div className="flex items-center justify-between text-[13px] text-muted">
               {label}
               <FiArrowUpRight className="opacity-0 transition-opacity group-hover:opacity-100" />
             </div>
             <p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums">{n}</p>
-            <p className="mt-0.5 truncate text-[12px] text-subtle">{sub}</p>
+            <p className="mt-0.5 text-[12px] leading-snug text-subtle sm:truncate">{sub}</p>
           </Link>
         ))}
       </section>

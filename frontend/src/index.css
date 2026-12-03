@@ -35,6 +35,12 @@ body {
   @apply bg-surface font-sans text-ink antialiased;
 }
 
+/* Grid items default to min-width: auto, so one long line widens the column past a phone screen
+   (and phones then zoom the whole page out). Let them shrink; text truncates or wraps instead. */
+@layer base {
+  .grid > * { min-width: 0; }
+}
+
 /* SweetAlert2 dialogs (lib/alerts.js): the same backdrop as the side panels. `body` beats the
    library's own stylesheet, which it injects after ours. */
 body .swal2-container.swal2-backdrop-show { background: rgb(0 0 0 / 0.25); }

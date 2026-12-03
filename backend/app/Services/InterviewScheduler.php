@@ -52,12 +52,13 @@ class InterviewScheduler
             $i->status = 'cancelled';
             $this->removeEvent($i);
         } elseif ($slots->isNotEmpty()) {
+            $set = $d['kind'] === 'scheduled' && $slots->count() === 1; // one fixed time: nothing left to choose
             $moved = $i->exists && $i->starts_at && ($d['kind'] === 'reschedule' || ! $slots->contains(fn ($s) => $s->eq($i->starts_at)));
             if ($moved && $i->status !== 'invited') {
                 $i->rescheduled++;
             }
             if ($moved || ! $i->exists || $i->status === 'invited') {
-                $i->status = 'invited';
+                $i->status = $set ? 'confirmed' : 'invited';
                 $i->options = $slots->map(fn ($s) => ['starts_at' => $s->toIso8601String(), 'conflict' => null])->all();
                 $i->starts_at = $slots->count() === 1 ? $slots[0] : null;
             }
@@ -67,6 +68,10 @@ class InterviewScheduler
 
         if ($i->status !== 'cancelled') {
             try {
+                $calendar = $i->status === 'confirmed' ? $this->calendar() : null;
+                if ($calendar && ($calendar->settings['sync_events'] ?? true)) {
+                    $this->addToCalendar($i); // like Confirm: a set time goes on the calendar
+                }
                 $this->availability($i);
             } catch (HttpException) {
                 // Calendar unreachable: the times are shown without the check.
@@ -244,6 +249,20 @@ class InterviewScheduler
             $thread ? EmailAi::transcript($thread->subject ?? '', self::rows($thread)) : '',
         );
         $i->update(['prep' => $notes + ['written_at' => now()->toIso8601String()]]);
+
+        return $i;
+    }
+
+    /** Company research with web search, so the user knows the employer before the interview. */
+    public function research(Interview $i): Interview
+    {
+        if (! $i->company) {
+            throw new HttpException(422, 'Add the company name first (Edit details).');
+        }
+        $domain = $i->recruiter_email ? Str::after($i->recruiter_email, '@') : null;
+        $public = ['gmail.com', 'yahoo.com', 'outlook.com', 'hotmail.com', 'icloud.com'];
+        $found = $this->ai->company($i->company, $i->position, in_array($domain, $public, true) ? null : $domain);
+        $i->update(['research' => $found + ['written_at' => now()->toIso8601String()]]);
 
         return $i;
     }

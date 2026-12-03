@@ -10,6 +10,7 @@ import { METHODS, STATUSES } from '../applications/labels.js'
 import { timeAgo } from '../jobs/labels.js'
 import { BarList, Columns, Funnel } from './Charts.jsx'
 import { exportCsv, exportPdf } from './exportReport.js'
+import Loading from '../../components/Loading.jsx'
 
 const NO_FILTERS = { from: '', to: '', company: '', methods: [] }
 const LEVELS = { entry: 'Entry level', junior: 'Junior', mid: 'Mid level', senior: 'Senior', lead: 'Lead / manager', unknown: 'Not stated' }
@@ -96,7 +97,7 @@ export default function AnalyticsPage() {
   }
 
   if (!data) {
-    return <p className="flex items-center gap-2 text-[13px] text-muted"><FiLoader className="animate-spin" /> Loading your numbers…</p>
+    return <Loading>Loading your numbers…</Loading>
   }
 
   const a = data.applications
@@ -123,14 +124,14 @@ export default function AnalyticsPage() {
       </div>
 
       {/* F. Filters: applications and interviews follow them; job matches don't. */}
-      <div className="flex flex-wrap items-center gap-2">
-        <label className="inline-flex items-center gap-1.5 text-[12px] text-muted">Applied from
-          <input type="date" value={filters.from} max={filters.to || undefined} onChange={(e) => set('from')(e.target.value)} className={INPUT} />
+      <div className="grid grid-cols-2 items-end gap-2 sm:flex sm:flex-wrap sm:items-center">
+        <label className="flex flex-col gap-1 text-[12px] text-muted sm:flex-row sm:items-center sm:gap-1.5">Applied from
+          <input type="date" value={filters.from} max={filters.to || undefined} onChange={(e) => set('from')(e.target.value)} className={`${INPUT} w-full sm:w-auto`} />
         </label>
-        <label className="inline-flex items-center gap-1.5 text-[12px] text-muted">to
-          <input type="date" value={filters.to} min={filters.from || undefined} onChange={(e) => set('to')(e.target.value)} className={INPUT} />
+        <label className="flex flex-col gap-1 text-[12px] text-muted sm:flex-row sm:items-center sm:gap-1.5">to
+          <input type="date" value={filters.to} min={filters.from || undefined} onChange={(e) => set('to')(e.target.value)} className={`${INPUT} w-full sm:w-auto`} />
         </label>
-        <select value={filters.company} onChange={(e) => set('company')(e.target.value)} aria-label="Company" className={`${INPUT} max-w-52`}>
+        <select value={filters.company} onChange={(e) => set('company')(e.target.value)} aria-label="Company" className={`${INPUT} col-span-2 sm:max-w-52`}>
           <option value="">All companies</option>
           {data.options.companies.map((c) => <option key={c} value={c}>{c}</option>)}
         </select>

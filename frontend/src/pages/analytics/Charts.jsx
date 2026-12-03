@@ -42,7 +42,7 @@ export function Columns({ points, unit = 'applications', height = 168 }) {
         </div>
       </div>
       <div className="ml-7 flex gap-[2px] pt-1.5 text-[11px] text-subtle" aria-hidden="true">
-        {points.map((p, i) => <span key={p.long} className="flex-1 truncate text-center">{i % every === 0 ? p.label : ''}</span>)}
+        {points.map((p, i) => <span key={p.long} className="flex w-0 flex-1 justify-center whitespace-nowrap">{i % every === 0 ? p.label : ''}</span>)}
       </div>
       <table className="sr-only">
         <tbody>{points.map((p) => <tr key={p.long}><th>{p.long}</th><td>{p.n}</td></tr>)}</tbody>

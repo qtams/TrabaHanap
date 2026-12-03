@@ -31,3 +31,9 @@ export function localInput(iso, tz = 'Asia/Manila') {
 }
 
 export const isPast = (iso) => iso && new Date(iso) < new Date()
+
+// Label and dot for an interview. An invitation I've already answered is waiting on them, not on me.
+export function statusOf(i) {
+  if (i.status === 'invited' && i.thread?.last_from_me) return ['Awaiting their answer', 'bg-amber-500']
+  return STATUSES[i.status]
+}

@@ -148,7 +148,14 @@ class JobFinderController extends Controller
     {
         $resume = $this->extractedResume($request);
 
-        return $job->remember(['cover_letter' => [...$ai->coverLetter($job, $resume->data), 'resume_id' => $resume->id]]);
+        $r = $ai->coverLetter($job, $resume->data);
+        // Also in Cover Letters (one per job: writing it again replaces the text there).
+        \App\Models\CoverLetter::updateOrCreate(['job_posting_id' => $job->id], [
+            'company' => $job->company, 'position' => $job->title, 'job_description' => $job->description,
+            'resume_id' => $resume->id, 'body' => $r['letter'], 'add_if_true' => $r['add_if_true'],
+        ]);
+
+        return $job->remember(['cover_letter' => [...$r, 'resume_id' => $resume->id]]);
     }
 
     // Resume is scoped to the signed-in user (BelongsToUser), so another user's id is a 404.

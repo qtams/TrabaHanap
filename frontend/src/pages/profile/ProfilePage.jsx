@@ -12,6 +12,7 @@ import RecordList from '../../components/RecordList.jsx'
 import TagPicker, { InlineTags } from '../../components/TagPicker.jsx'
 import { ALL_SKILLS } from '../../data/skills.js'
 import SkillsEditor, { SkillsSummary } from './SkillsEditor.jsx'
+import Loading from '../../components/Loading.jsx'
 import {
   INDUSTRY_NAMES, LOCATION_NAMES, SKILL_LABELS, TITLE_NAMES, categoryOf, isTechProfile, locationHint, skillsIn,
   suggestIndustries, suggestLocations, suggestTitles,
@@ -259,7 +260,7 @@ export default function ProfilePage() {
     }
   }
 
-  if (!data) return <p className="text-[13px] text-muted">Loading…</p>
+  if (!data) return <Loading>Loading…</Loading>
 
   const { personal, summary, skills, preferences } = data
   const tech = isTechProfile(data)

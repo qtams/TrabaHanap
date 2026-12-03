@@ -5,6 +5,7 @@ import { FiCheck, FiGithub, FiGlobe, FiLinkedin, FiLoader, FiRefreshCw, FiSend, 
 import { Link } from 'react-router-dom'
 import * as assistantApi from '../../api/assistant.js'
 import { getProfile } from '../../api/profile.js'
+import { listLetters } from '../../api/coverLetters.js'
 import { errorMessage, listResumes } from '../../api/resumes.js'
 import { Field, Text, TextArea } from '../../components/fields.jsx'
 import SidePanel from '../../components/SidePanel.jsx'
@@ -31,6 +32,8 @@ export default function ComposePanel({ canSend, onClose, onSent }) {
 
   const [profileLinks, setProfileLinks] = useState({}) // portfolio / github / linkedin from My Professional Profile
   const [links, setLinks] = useState([]) // the ones going in the signature
+  const [letters, setLetters] = useState([]) // Cover Letters: one can become the message
+  useEffect(() => { listLetters().then(setLetters, () => {}) }, [])
   const preferred = useAuth().user?.ai_settings?.writing?.default_resume_id // AI Settings → Default resume
 
   // Only resumes with an uploaded file can be attached.
@@ -163,6 +166,16 @@ export default function ComposePanel({ canSend, onClose, onSent }) {
             <Field label="Subject" error={errors.subject}>
               <Text value={email.subject} onChange={(v) => setEmail((e) => ({ ...e, subject: v }))} />
             </Field>
+            {letters.length > 0 && (
+              <label className="flex flex-wrap items-center gap-2 text-[12px] text-muted">
+                Use a cover letter as the message
+                <select value="" onChange={(e) => { const l = letters.find((x) => x.id === Number(e.target.value)); if (l) setEmail((em) => ({ ...em, body: l.body })) }}
+                  className="min-w-0 flex-1 rounded-md border border-line bg-surface px-2.5 py-1.5 text-[12px] text-ink outline-none focus:border-subtle">
+                  <option value="">Choose one from Cover Letters…</option>
+                  {letters.map((l) => <option key={l.id} value={l.id}>{[l.position, l.company].filter(Boolean).join(', ')}</option>)}
+                </select>
+              </label>
+            )}
             <Field label="Message" error={errors.body}>
               <TextArea value={email.body} onChange={(v) => setEmail((e) => ({ ...e, body: v }))} rows={11} />
             </Field>

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import * as authApi from '../api/auth.js'
+import { clearCache } from '../lib/pageCache.js'
 import { AuthContext } from './context.js'
 
 // Knows who is signed in. An expired session anywhere (API 401) signs the app out.
@@ -8,7 +9,7 @@ export default function AuthProvider({ children }) {
 
   useEffect(() => {
     authApi.me().then(setUser, () => setUser(null))
-    const expired = () => setUser(null)
+    const expired = () => { clearCache(); setUser(null) }
     window.addEventListener('auth:expired', expired)
     return () => window.removeEventListener('auth:expired', expired)
   }, [])
@@ -17,6 +18,7 @@ export default function AuthProvider({ children }) {
     try {
       await authApi.logout()
     } finally {
+      clearCache()
       setUser(null)
     }
   }, [])

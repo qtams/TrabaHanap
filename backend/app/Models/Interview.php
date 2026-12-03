@@ -19,12 +19,12 @@ class Interview extends Model
     protected $fillable = [
         'user_id', 'email_thread_id', 'application_id', 'company', 'position', 'interviewer', 'recruiter_email', 'status',
         'starts_at', 'timezone', 'duration_minutes', 'type', 'meeting_link', 'location', 'options', 'rescheduled',
-        'calendar_event_id', 'prep', 'notes',
+        'calendar_event_id', 'prep', 'research', 'notes',
     ];
 
     protected function casts(): array
     {
-        return ['starts_at' => 'datetime', 'options' => 'array', 'prep' => 'array'];
+        return ['starts_at' => 'datetime', 'options' => 'array', 'prep' => 'array', 'research' => 'array'];
     }
 
     public function thread(): BelongsTo

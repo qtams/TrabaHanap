@@ -232,7 +232,8 @@ export default function ApplicationPanel({ app, resumes, onClose, onChanged, onD
           <div className="ml-auto flex flex-wrap gap-2">
             <button type="button" onClick={() => { setForm(app); setEditing(true) }} className={BTN}><FiEdit2 /> Edit</button>
             <button type="button" onClick={() => run('archive', () => appsApi.updateApplication(app.id, { archived: !app.archived_at }))} disabled={busy === 'archive'} className={BTN}>
-              <FiArchive /> {app.archived_at ? 'Unarchive' : 'Archive'}
+              {/* Icon only on phones, so the actions stay on the status row. */}
+              <FiArchive /> <span className="sr-only sm:not-sr-only">{app.archived_at ? 'Unarchive' : 'Archive'}</span>
             </button>
             <button type="button" onClick={remove} aria-label="Delete application" className={`${BTN} text-red-700 dark:text-red-400`}><FiTrash2 /></button>
           </div>

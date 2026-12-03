@@ -6,6 +6,7 @@ import { errorMessage, listResumes } from '../../api/resumes.js'
 import { useAuth } from '../../auth/context.js'
 import { toast } from '../../lib/toast.js'
 import { CATEGORIES } from '../assistant/labels.js'
+import Loading from '../../components/Loading.jsx'
 
 // D/E. Automations that really run, each with what it does.
 const AUTOMATIONS = [
@@ -33,7 +34,7 @@ const RULES = [
 const ACTIONS = {
   extract: 'Read a resume file', profileFromResume: 'Built your profile from a resume', writeSummary: 'Wrote a professional summary',
   tailor: 'Tailored a resume to a job', writeResume: 'Wrote a resume', compatibility: 'Checked how well a job fits you',
-  compareResume: 'Compared a resume with a job', coverLetter: 'Wrote a cover letter', reply: 'Wrote an email reply',
+  compareResume: 'Compared a resume with a job', coverLetter: 'Wrote a cover letter', letter: 'Wrote a cover letter', reply: 'Wrote an email reply',
   application: 'Wrote an application email', interview: 'Read interview details', prep: 'Wrote interview preparation notes',
   insights: 'Wrote career insights',
 }
@@ -101,7 +102,7 @@ function Activity({ rate }) {
     }
   }
 
-  if (!page) return <p className="flex items-center gap-2 text-[13px] text-muted"><FiLoader className="animate-spin" /> Loading…</p>
+  if (!page) return <Loading>Loading…</Loading>
   if (!page.data.length) return <p className="text-[13px] text-muted">No AI actions yet.</p>
   return (
     <div className="space-y-3">
@@ -174,7 +175,7 @@ export default function AiSettingsPage() {
   const set = (group, field, value) => save(`${group}.${field}`, { [group]: { [field]: value } },
     { ...state, settings: { ...state.settings, [group]: { ...state.settings[group], [field]: value } } })
 
-  if (!state) return <p className="flex items-center gap-2 text-[13px] text-muted"><FiLoader className="animate-spin" /> Loading settings…</p>
+  if (!state) return <Loading>Loading settings…</Loading>
 
   const { automations, writing, email } = state.settings
   const month = state.usage.month

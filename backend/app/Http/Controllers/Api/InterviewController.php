@@ -109,6 +109,11 @@ class InterviewController extends Controller
         return $scheduler->prepare($interview)->fresh()->load(self::THREAD);
     }
 
+    public function research(Interview $interview, InterviewScheduler $scheduler)
+    {
+        return $scheduler->research($interview)->fresh()->load(self::THREAD);
+    }
+
     // starts_at: "2026-11-20 14:00" in the interview's time zone (or an ISO time with an offset).
     private function fields(Request $request, Interview $interview, bool $partial = false): array
     {

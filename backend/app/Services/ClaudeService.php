@@ -74,6 +74,63 @@ abstract class ClaudeService
         throw new RuntimeException('Claude returned no text.');
     }
 
+    /**
+     * Plain-text answer that may search the web (Claude's web_search server tool).
+     * Not structured: JSON output can't be combined with web search citations.
+     *
+     * @return array{text: string, sources: list<array{url: string, title: ?string}>}
+     */
+    protected function searchWeb(string $system, string $prompt, int $maxSearches = 5): array
+    {
+        set_time_limit(300);
+        $action = debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 2)[1]['function'] ?? 'searchWeb';
+        $model = config('services.anthropic.model');
+        $messages = [['role' => 'user', 'content' => $prompt]];
+        $blocks = [];
+
+        try {
+            // pause_turn: the server's search loop hit its limit; resend to let it continue (at most 3 rounds).
+            for ($round = 0; $round < 3; $round++) {
+                $message = $this->client()->beta->messages->create(
+                    model: $model,
+                    maxTokens: 8000,
+                    system: $system.AiSettings::prompt($action),
+                    messages: $messages,
+                    tools: [['type' => 'web_search_20260209', 'name' => 'web_search', 'maxUses' => $maxSearches, 'userLocation' => ['type' => 'approximate', 'country' => 'PH']]],
+                    outputConfig: ['effort' => 'low'],
+                );
+                IntegrationLog::record('claude', $action, $message->stopReason !== 'refusal', null, [$message->usage->inputTokens, $message->usage->outputTokens], $model);
+                $blocks = [...$blocks, ...$message->content];
+                if ($message->stopReason !== 'pause_turn') {
+                    break;
+                }
+                $messages = [$messages[0], ['role' => 'assistant', 'content' => $message->content]];
+            }
+        } catch (\Throwable $e) {
+            IntegrationLog::record('claude', $action, false, $e->getMessage(), model: $model);
+            throw $e;
+        }
+        if ($message->stopReason === 'refusal') {
+            throw new HttpException(422, 'Claude declined this request.');
+        }
+
+        $text = '';
+        $sources = [];
+        foreach ($blocks as $block) {
+            if ($block->type !== 'text') {
+                continue;
+            }
+            $text .= $block->text;
+            foreach ($block->citations ?? [] as $c) {
+                if (($c->type ?? null) === 'web_search_result_location') {
+                    $sources[$c->url] ??= ['url' => $c->url, 'title' => $c->title];
+                }
+            }
+        }
+
+        return ['text' => trim($text), 'sources' => array_values($sources)];
+    }
+
     // The API allows at most 16 union-typed fields per schema, so nullable strings (NSTR) are sent
     // as plain strings, and an empty string in the answer becomes null again (emptyToNull).
     private static function withoutNullableStrings(array $schema): array

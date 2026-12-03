@@ -15,3 +15,4 @@ export const confirmInterview = (id, startsAt) => api.post(`/interviews/${id}/co
 export const actOnInterview = (id, action, note) => api.post(`/interviews/${id}/${action}`, { note: note || null }).then(data)
 export const addToCalendar = (id) => api.post(`/interviews/${id}/calendar`).then(data)
 export const prepareInterview = (id) => api.post(`/interviews/${id}/prepare`).then(data)
+export const researchCompany = (id) => api.post(`/interviews/${id}/research`).then(data)

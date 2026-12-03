@@ -34,15 +34,18 @@ export const savePaper = (key) => {
   }
 }
 
-const MARGIN = 0.6 // inches, all sides
+// Page margin, all sides, in inches: the same for the preview, PDF, print and Word.
+export const MARGIN = 0.5
+// How many pages a resume may fill (the user picks on My Resume; 1 = one short bond page).
+export const PAGE_COUNTS = [1, 2, 3]
 const DPI = 96 // CSS pixels per inch
 const MIN_ZOOM = 0.62 // below this the text gets too small to read; it then runs onto a second page
 
 /**
  * Print just the resume sheet on the chosen paper ("Save as PDF" in the print dialog): a copy of the
- * sheet at the top of the page, no browser header/footer, shrunk to fit ONE page when it's longer.
+ * sheet at the top of the page, no browser header/footer, shrunk to fit the chosen number of pages when it's longer.
  */
-export function printResume(paperKey) {
+export function printResume(paperKey, pages = 1) {
   const sheet = document.querySelector('.print-area')
   if (!sheet) return
   const paper = PAPER[paperKey] ?? PAPER.letter
@@ -66,19 +69,21 @@ export function printResume(paperKey) {
     return inner.scrollHeight * zoom
   }
   let zoom = 1
-  for (let i = 0; i < 4 && heightAt(zoom) > textHeight && zoom > MIN_ZOOM; i++) {
-    zoom = Math.max(MIN_ZOOM, zoom * (textHeight / heightAt(zoom)) * 0.98)
+  for (let i = 0; i < 4 && heightAt(zoom) > textHeight * pages && zoom > MIN_ZOOM; i++) {
+    zoom = Math.max(MIN_ZOOM, zoom * ((textHeight * pages) / heightAt(zoom)) * 0.98)
   }
   inner.style.cssText = `width:${textWidth / zoom}px;zoom:${zoom}`
-  root.style.cssText = `padding:${MARGIN}in`
+  // One page: the margin is padding and the page has none, so the browser adds no header/footer
+  // (date, URL, page numbers). More pages: the margin must repeat on every page, so it's the page's.
+  const onePage = pages === 1
+  root.style.cssText = onePage ? `padding:${MARGIN}in` : 'padding:0'
 
-  // Page size with no page margin, so the browser adds no header/footer (date, URL, page numbers).
   let style = document.getElementById('resume-page-size')
   if (!style) {
     style = Object.assign(document.createElement('style'), { id: 'resume-page-size' })
     document.head.append(style)
   }
-  style.textContent = `@page { size: ${paper.css}; margin: 0; }`
+  style.textContent = `@page { size: ${paper.css}; margin: ${onePage ? 0 : `${MARGIN}in`}; }`
 
   window.addEventListener('afterprint', () => root.remove(), { once: true })
   window.print()

@@ -92,8 +92,8 @@ class EmailAi extends ClaudeService
         return $this->ask(
             system: <<<TXT
                 You read an email conversation between a job seeker in the Philippines and an employer about an interview. Today is {$today}.
-                kind: invitation (they invite the user and offer one or more times, or ask for availability), scheduled (a single time is set or confirmed), reschedule (they move an interview already set), cancellation (they cancel it), none (no interview is being arranged).
-                slots: every date and time the employer offers or sets, as date YYYY-MM-DD and time HH:MM (24-hour). Resolve "Monday" or "Nov 20" against today (the next such day). Leave out a slot whose date or time isn't written; never guess.
+                kind: invitation (they invite the user and offer several times to choose from, or ask for availability), scheduled (a single time is set: the employer set it, e.g. a meeting invite, or my latest message accepted one of their offered times), reschedule (they move an interview already set), cancellation (they cancel it), none (no interview is being arranged).
+                slots: for scheduled, only the one set time; otherwise every date and time the employer offers, as date YYYY-MM-DD and time HH:MM (24-hour). Resolve "Monday" or "Nov 20" against today (the next such day). Leave out a slot whose date or time isn't written; never guess.
                 timezone: IANA name if stated (e.g. Asia/Manila, Asia/Singapore); null if not stated.
                 type: video (Zoom, Meet, Teams), phone, onsite (an office address), assessment (test or exam), other.
                 duration_minutes: as written, else 60.
@@ -139,6 +139,25 @@ class EmailAi extends ClaudeService
                 'questions' => ['type' => 'array', 'items' => self::object(['question' => self::STR, 'answer' => self::STR])],
             ]),
             effort: 'low',
+        );
+    }
+
+    /** Company research from the web for interview prep. Returns {text, sources}. */
+    public function company(string $company, ?string $position, ?string $website): array
+    {
+        return $this->searchWeb(
+            system: <<<'TXT'
+                You research a company for a job seeker in the Philippines who has an interview there.
+                Search the web, then write short notes in these sections, each starting with a line "## <heading>":
+                ## Overview (what the company does, size, where it operates, Philippine presence if any)
+                ## Products and customers
+                ## Recent news (last 12 months; with month and year)
+                ## Culture and values (from the company's own pages or employee reviews; say which)
+                ## Smart questions to ask the interviewer (3-5, based on what you found)
+                Use "- " bullets, plain sentences, no other markdown. Only state what your search results support.
+                If several companies share the name, say which one you chose and why. If you find little, say so plainly instead of guessing.
+                TXT,
+            prompt: "Company: {$company}".($position ? "\nRole I'm interviewing for: {$position}" : '').($website ? "\nCompany email domain or website: {$website}" : ''),
         );
     }
 

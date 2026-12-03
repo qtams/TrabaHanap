@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { FiCalendar, FiCheck, FiEdit2, FiExternalLink, FiLoader, FiMapPin, FiRefreshCw, FiSend, FiTrash2, FiVideo, FiX, FiZap } from 'react-icons/fi'
+import { FiCalendar, FiCheck, FiEdit2, FiExternalLink, FiLoader, FiMapPin, FiRefreshCw, FiSearch, FiSend, FiTrash2, FiVideo, FiX, FiZap } from 'react-icons/fi'
 import * as assistantApi from '../../api/assistant.js'
 import * as api from '../../api/interviews.js'
 import { errorMessage } from '../../api/resumes.js'
@@ -8,7 +8,7 @@ import SidePanel from '../../components/SidePanel.jsx'
 import { Field, Text, TextArea } from '../../components/fields.jsx'
 import { confirm, promptText } from '../../lib/alerts.js'
 import { toast } from '../../lib/toast.js'
-import { STATUSES, TIMEZONES, TYPES, inZone, isPast, localInput } from './labels.js'
+import { TIMEZONES, statusOf, TYPES, inZone, isPast, localInput } from './labels.js'
 
 const BTN = 'inline-flex items-center gap-1.5 rounded-md border border-line px-3 py-1.5 text-[13px] hover:bg-hover disabled:opacity-50'
 const PRIMARY = 'inline-flex items-center gap-1.5 rounded-md bg-ink px-3.5 py-1.5 text-[13px] font-medium text-on-ink hover:opacity-85 disabled:opacity-40'
@@ -19,7 +19,7 @@ const BLANK = { company: '', position: '', interviewer: '', recruiter_email: '',
 function DetailsForm({ value, errors, onChange }) {
   const set = (k) => (v) => onChange({ ...value, [k]: v })
   return (
-    <div className="drop-in grid grid-cols-2 gap-4">
+    <div className="drop-in grid gap-4 sm:grid-cols-2">
       <Field label="Company" error={errors.company}><Text value={value.company} onChange={set('company')} /></Field>
       <Field label="Position" error={errors.position}><Text value={value.position} onChange={set('position')} /></Field>
       <Field label="Date and time" error={errors.starts_at}>
@@ -36,11 +36,11 @@ function DetailsForm({ value, errors, onChange }) {
         </select>
       </Field>
       <Field label="Length" hint="minutes" error={errors.duration_minutes}><Text type="number" min={5} max={480} value={value.duration_minutes} onChange={(v) => set('duration_minutes')(Number(v))} /></Field>
-      <Field label="Meeting link" className="col-span-2" error={errors.meeting_link}><Text value={value.meeting_link} onChange={set('meeting_link')} placeholder="https://" /></Field>
-      <Field label="Address" className="col-span-2" error={errors.location}><Text value={value.location} onChange={set('location')} placeholder="For in-person interviews" /></Field>
+      <Field label="Meeting link" className="sm:col-span-2" error={errors.meeting_link}><Text value={value.meeting_link} onChange={set('meeting_link')} placeholder="https://" /></Field>
+      <Field label="Address" className="sm:col-span-2" error={errors.location}><Text value={value.location} onChange={set('location')} placeholder="For in-person interviews" /></Field>
       <Field label="Interviewer" error={errors.interviewer}><Text value={value.interviewer} onChange={set('interviewer')} /></Field>
       <Field label="Recruiter email" error={errors.recruiter_email}><Text type="email" value={value.recruiter_email} onChange={set('recruiter_email')} /></Field>
-      <Field label="Notes" className="col-span-2"><TextArea value={value.notes} onChange={set('notes')} rows={2} /></Field>
+      <Field label="Notes" className="sm:col-span-2"><TextArea value={value.notes} onChange={set('notes')} rows={2} /></Field>
     </div>
   )
 }
@@ -54,9 +54,9 @@ function Details({ i }) {
     ['Time', i.starts_at && `${inZone(i.starts_at, i.timezone, 'time')} (${i.duration_minutes} min)`],
     ['Time zone', i.timezone.replace('_', ' ')],
     ['Type', TYPES[i.type]],
-    ['Meeting link', i.meeting_link && <a key="l" href={i.meeting_link} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 underline-offset-2 hover:underline">{i.meeting_link.replace(/^https?:\/\//, '').slice(0, 42)} <FiExternalLink className="text-[11px]" /></a>],
+    ['Meeting link', i.meeting_link && <a key="l" href={i.meeting_link} target="_blank" rel="noreferrer" className="inline-flex max-w-full items-center gap-1 underline-offset-2 hover:underline"><span className="truncate">{i.meeting_link.replace(/^https?:\/\//, '')}</span> <FiExternalLink className="shrink-0 text-[11px]" /></a>],
     ['Address', i.location],
-    ['Recruiter email', i.recruiter_email && <a key="r" href={`mailto:${i.recruiter_email}`} className="underline-offset-2 hover:underline">{i.recruiter_email}</a>],
+    ['Recruiter email', i.recruiter_email && <a key="r" href={`mailto:${i.recruiter_email}`} className="block truncate underline-offset-2 hover:underline">{i.recruiter_email}</a>],
     ['Notes', i.notes],
   ].filter(([, v]) => v)
   return (
@@ -112,7 +112,19 @@ function Reply({ i, canSend, onSent, replyRef }) {
   const t = i.thread
   const [draft, setDraft] = useState(t?.draft ?? '')
   const [sending, setSending] = useState(false)
+  const [writing, setWriting] = useState(false)
   if (!t) return null
+
+  async function write() {
+    setWriting(true)
+    try {
+      await assistantApi.generateReply(t.id)
+      onSent() // reloads the interview; the new draft shows here
+    } catch (err) {
+      toast.error(errorMessage(err))
+      setWriting(false)
+    }
+  }
   const missing = draft.match(/\[[^\]]{2,60}\]/g) ?? []
 
   async function send() {
@@ -151,11 +163,78 @@ function Reply({ i, canSend, onSent, replyRef }) {
           </div>
         </div>
       ) : (
-        <p key={t.last_from_me ? 'sent' : 'none'} className="drop-in text-[13px] text-muted">
-          {t.last_from_me
-            ? 'You’ve replied. When they answer, a new reply is written here for you to check and send.'
-            : 'Confirm a time or choose an action above, and the reply is written here for you to check and send.'}
-        </p>
+        <div key={t.last_from_me ? 'sent' : 'none'} className="drop-in space-y-3">
+          <p className="text-[13px] text-muted">
+            {t.last_from_me
+              ? 'You’ve replied. When they answer, a new reply is written here for you to check and send.'
+              : 'Confirm a time or choose an action above, and the reply is written here for you to check and send.'}
+          </p>
+          {/* Also the way back after discarding a draft. */}
+          <button type="button" onClick={write} disabled={writing} className="flex w-full items-center gap-3 rounded-lg border border-dashed border-line px-4 py-3.5 text-left hover:bg-hover disabled:opacity-60">
+            {writing ? <FiLoader className="shrink-0 animate-spin text-muted" /> : <FiZap className="shrink-0 text-muted" />}
+            <span>
+              <span className="block text-[13px] font-medium">{writing ? 'Writing your reply…' : 'Write a reply with AI'}</span>
+              <span className="block text-[12px] text-muted">Answers their last message. You check it before it’s sent.</span>
+            </span>
+          </button>
+        </div>
+      )}
+    </section>
+  )
+}
+
+// The text comes back as "## Heading" and "- bullet" lines; group them into sections.
+function sections(text) {
+  const out = []
+  for (const raw of text.split('\n')) {
+    const line = raw.trim()
+    if (!line) continue
+    if (line.startsWith('#')) out.push({ title: line.replace(/^#+\s*/, ''), items: [] })
+    else {
+      if (!out.length) out.push({ title: '', items: [] })
+      out.at(-1).items.push(line.replace(/^[-*]\s*/, ''))
+    }
+  }
+  return out
+}
+
+// Company research: AI searches the web, with the sources it used.
+function Research({ i, busy, onResearch }) {
+  const r = i.research
+  return (
+    <section className="space-y-4 border-t border-line pt-6">
+      <div className="flex items-center justify-between gap-3">
+        <h3 className="text-[13px] font-medium">Company research</h3>
+        <button type="button" onClick={onResearch} disabled={!!busy || !i.company} title={i.company ? '' : 'Add the company name in Edit details'} className={BTN}>
+          {busy === 'research' ? <FiLoader className="animate-spin" /> : r ? <FiRefreshCw /> : <FiSearch />} {busy === 'research' ? 'Searching the web…' : r ? 'Research again' : 'Research company'}
+        </button>
+      </div>
+      {!r ? (
+        <p className="text-[13px] text-muted">{i.company ? `What ${i.company} does, recent news, culture, and smart questions to ask. Found on the web, with sources.` : 'Add the company name first to research it.'}</p>
+      ) : (
+        <div key={r.written_at} className="drop-in space-y-5 text-[13px] leading-relaxed">
+          {sections(r.text).map((s, n) => (
+            <div key={n}>
+              {s.title && <h4 className="text-[12px] font-medium text-muted">{s.title}</h4>}
+              <ul className="mt-1 list-disc space-y-0.5 pl-5">{s.items.map((x, k) => <li key={k}>{x}</li>)}</ul>
+            </div>
+          ))}
+          {r.sources?.length > 0 && (
+            <div>
+              <h4 className="text-[12px] font-medium text-muted">Sources</h4>
+              <ul className="mt-1 space-y-0.5">
+                {r.sources.map((s) => (
+                  <li key={s.url}>
+                    <a href={s.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[12px] text-muted hover:text-ink hover:underline">
+                      <FiExternalLink className="shrink-0" /> <span className="truncate">{s.title || new URL(s.url).hostname}</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          <p className="text-[12px] text-subtle">From public web pages. Check the sources: details can be out of date.</p>
+        </div>
       )}
     </section>
   )
@@ -288,7 +367,7 @@ export default function InterviewPanel({ interview, calendar, canSend, onClose, 
     )
   }
 
-  const [label, dot] = STATUSES[i.status]
+  const [label, dot] = statusOf(i)
   const open = i.status === 'invited' || i.status === 'confirmed'
 
   return (
@@ -342,6 +421,7 @@ export default function InterviewPanel({ interview, calendar, canSend, onClose, 
 
         <Details i={i} />
         <Reply key={i.thread?.draft ?? 'none'} i={i} canSend={canSend} replyRef={replyRef} onSent={() => api.getInterview(i.id).then((u) => { setI(u); onChanged(u) })} />
+        <Research i={i} busy={busy} onResearch={() => run('research', () => api.researchCompany(i.id), 'Company research ready.')} />
         <Prep i={i} busy={busy} onPrepare={() => run('prep', () => api.prepareInterview(i.id), 'Preparation notes ready.')} />
       </div>
     </SidePanel>

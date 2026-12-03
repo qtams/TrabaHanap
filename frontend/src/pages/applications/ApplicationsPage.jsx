@@ -5,12 +5,14 @@ import { SiGmail } from 'react-icons/si'
 import * as appsApi from '../../api/applications.js'
 import { errorMessage, listResumes } from '../../api/resumes.js'
 import { confirm } from '../../lib/alerts.js'
+import { cached, remember } from '../../lib/pageCache.js'
 import { toast } from '../../lib/toast.js'
 import ApplicationPanel from './ApplicationPanel.jsx'
 import { METHODS, STATUSES, STATUS_OPTIONS, formatDate, gmailLink } from './labels.js'
 import { timeAgo } from '../jobs/labels.js'
 import Picker from './Picker.jsx'
 import SourceMark from './SourceMark.jsx'
+import Loading from '../../components/Loading.jsx'
 
 // A. statistics, in pipeline order; each one filters the table.
 const STATS = ['submitted', 'pending', 'under_review', 'assessment', 'interview', 'offer', 'declined', 'rejected']
@@ -34,7 +36,7 @@ function Stats({ counts, total, starred, filter, onFilter }) {
       type="button"
       onClick={() => onFilter(filter === key ? 'all' : key)}
       aria-pressed={filter === key}
-      className={`min-w-[92px] flex-1 px-4 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink/30 ${filter === key ? 'bg-hover' : 'hover:bg-hover/60'}`}
+      className={`min-w-[92px] flex-1 shrink-0 snap-start px-4 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink/30 ${filter === key ? 'bg-hover' : 'hover:bg-hover/60'}`}
     >
       {/* key: the number drops in when it changes (e.g. starring a job) */}
       <span key={n} className={`block text-[20px] leading-tight font-semibold tabular-nums ${key === 'starred' ? 'drop-in' : ''}`}>{n}</span>
@@ -46,7 +48,7 @@ function Stats({ counts, total, starred, filter, onFilter }) {
     </button>
   )
   return (
-    <div className="flex flex-wrap divide-x divide-line overflow-hidden rounded-xl border border-line">
+    <div className="flex snap-x divide-x divide-line overflow-x-auto rounded-xl border border-line [scrollbar-width:none]">
       {item('all', 'Total', total)}
       {STATS.map((s) => item(s, STATUSES[s][0], counts[s] ?? 0))}
       {item('starred', 'Starred', starred)}
@@ -116,7 +118,7 @@ function Pagination({ current, pages, total, from, to, perPage, onPage, onPerPag
 }
 
 export default function ApplicationsPage() {
-  const [list, setList] = useState(null) // { applications, counts, archived_count }
+  const [list, setList] = useState(() => cached('applications:false')) // { applications, counts, archived_count }
   const [archived, setArchived] = useState(false)
   const [filter, setFilter] = useState('all') // status
   const [sources, setSources] = useState([]) // methods to show (empty: all): jobstreet, indeed, remotive, …
@@ -133,7 +135,7 @@ export default function ApplicationsPage() {
   const [sync, setSync] = useState(null) // { done, total } while reading emails
   const [busyId, setBusyId] = useState(null)
 
-  const load = useCallback(() => appsApi.listApplications({ archived }).then(setList, (err) => { toast.error(errorMessage(err)); setList({ applications: [], counts: {}, archived_count: 0 }) }), [archived])
+  const load = useCallback(() => appsApi.listApplications({ archived }).then(remember(`applications:${archived}`)).then(setList, (err) => { toast.error(errorMessage(err)); setList({ applications: [], counts: {}, archived_count: 0 }) }), [archived])
   useEffect(() => { load() }, [load])
   useEffect(() => { listResumes().then((r) => setResumes(r.filter((x) => x.data || x.file_name)), () => {}) }, [])
 
@@ -287,10 +289,31 @@ export default function ApplicationsPage() {
 
       {/* B. The table */}
       {list === null ? (
-        <p className="flex items-center gap-2 text-[13px] text-muted"><FiLoader className="animate-spin" /> Loading applications…</p>
+        <Loading>Loading applications…</Loading>
       ) : rows.length ? (
         <div className="space-y-3">
-          <div key={`${filter}-${sources.join()}-${archived}-${current}`} className="drop-in overflow-x-auto rounded-xl border border-line">
+          {/* Phones: one row per application; tap opens it (archive, delete, Gmail are in the panel). */}
+          <ul key={`m-${filter}-${sources.join()}-${archived}-${current}`} className="drop-in divide-y divide-line rounded-xl border border-line lg:hidden">
+            {rows.map((a) => (
+              <li key={a.id} className={`flex items-start gap-1 py-3 pr-3 pl-1.5 ${a.seen_at ? '' : 'bg-red-50/50 dark:bg-red-950/20'}`}>
+                <Star on={a.starred} onToggle={() => toggleStar(a)} label={`${a.position} at ${a.company}`} />
+                <button type="button" onClick={() => openApp(a)} className="min-w-0 flex-1 pt-1 text-left">
+                  <span className="flex items-center gap-2 text-[13px] font-medium">
+                    {!a.seen_at && <span className="shrink-0 rounded bg-red-600 px-1.5 py-px text-[10px] font-semibold text-white">New</span>}
+                    <span className="truncate">{a.company}</span>
+                  </span>
+                  <span className="mt-0.5 block truncate text-[13px] text-muted">{a.position}</span>
+                  <span className="mt-1.5 flex items-center gap-1.5 text-[12px] text-subtle">
+                    <SourceMark method={a.method} /> {formatDate(a.applied_at) ?? 'No date'}
+                  </span>
+                </button>
+                <div className="shrink-0 pt-0.5">
+                  <Picker compact value={a.status} options={STATUS_CHOICES} onChange={(s) => changeStatus(a, s)} disabled={busyId === a.id} label={`Status of ${a.position} at ${a.company}`} />
+                </div>
+              </li>
+            ))}
+          </ul>
+          <div key={`${filter}-${sources.join()}-${archived}-${current}`} className="drop-in hidden overflow-x-auto rounded-xl border border-line lg:block">
             <table className="w-full min-w-[1200px] text-left text-[13px]">
               <thead className="border-b border-line text-[12px] text-muted">
                 <tr>

@@ -2,7 +2,7 @@
 // systems can read it), the chosen paper size, and shrunk to fit one page when it can be.
 // jsPDF is loaded only when someone downloads.
 
-const MARGIN = 43.2 // 0.6 in, in points
+const MARGIN = 36 // 0.5 in (resumeFile MARGIN), in points
 const SCALES = [1, 0.95, 0.9, 0.85, 0.8, 0.76, 0.72, 0.68] // tried in order until it fits one page
 const INK = [23, 23, 23]
 const MUTED = [90, 90, 90]
@@ -13,7 +13,8 @@ const range = (a, b) => [a, b].filter(Boolean).join(' – ')
 const clean = (t) => String(t ?? '').replace(/₱/g, 'PHP ').replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[^\x20-\x7E -ÿ–—•·\n]/g, '')
 
 /** paper: an entry of PAPER (resumeFile.js). */
-export async function downloadPdf(data, fileName, paper) {
+// maxPages: the most pages it may take (shrinks the text to fit when it can).
+export async function downloadPdf(data, fileName, paper, maxPages = 1) {
   const { jsPDF } = await import('jspdf')
   const W = paper.w * 72
   const H = paper.h * 72
@@ -144,7 +145,7 @@ export async function downloadPdf(data, fileName, paper) {
   let result = null
   for (const s of SCALES) {
     result = layout(s)
-    if (result.pages === 1) break
+    if (result.pages <= maxPages) break
   }
   result.doc.setProperties({ title: fileName, creator: 'TrabaHanap' })
   result.doc.save(`${fileName.replace(/[\\/:*?"<>|]+/g, '').trim() || 'Resume'}.pdf`)

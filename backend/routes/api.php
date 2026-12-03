@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\ApplicationController;
 use App\Http\Controllers\Api\AssistantController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CalendarController;
+use App\Http\Controllers\Api\CoverLetterController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\IntegrationController;
 use App\Http\Controllers\Api\InterviewController;
@@ -40,6 +41,10 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/resumes/{resume}/tailor', [ResumeController::class, 'tailor']);
     Route::post('/resumes/{resume}/improve', [ResumeController::class, 'improve']); // a stronger rewrite, as a new version
     Route::post('/resume-builder', [ResumeController::class, 'build']); // no resume yet: written from the profile
+
+    // Cover Letters (frontend: src/pages/coverLetters). Writing and rewriting call Claude.
+    Route::apiResource('cover-letters', CoverLetterController::class)->parameters(['cover-letters' => 'letter']);
+    Route::post('/cover-letters/{letter}/rewrite', [CoverLetterController::class, 'rewrite']);
 
     // Professional profile (frontend: src/pages/profile). Still one shared profile: per-user data is next.
     Route::get('/profile', [ProfileController::class, 'show']);
@@ -101,6 +106,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/interviews/{interview}/confirm', [InterviewController::class, 'confirm']);
     Route::post('/interviews/{interview}/calendar', [InterviewController::class, 'calendar']);
     Route::post('/interviews/{interview}/prepare', [InterviewController::class, 'prepare']);
+    Route::post('/interviews/{interview}/research', [InterviewController::class, 'research']);
     Route::post('/interviews/{interview}/{action}', [InterviewController::class, 'act'])->whereIn('action', ['request-other', 'reschedule', 'cancel']);
 
     // Calendar (frontend: src/pages/calendar): own events, confirmed interviews and Google Calendar in one feed.

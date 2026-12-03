@@ -42,10 +42,16 @@ class AiSettingsTest extends TestCase
         $this->getJson('/api/notifications')->assertJsonPath('unseen', 0)->assertJsonPath('off', true);
 
         $this->putJson('/api/ai-settings', ['writing' => ['letter_tone' => 'direct', 'letter_length' => 'short']]);
-        $this->assertStringContainsString('direct, confident', AiSettings::prompt('coverLetter'));
-        $this->assertStringContainsString('150 words', AiSettings::prompt('coverLetter'));
+        $this->assertStringContainsString('direct, confident', AiSettings::prompt('application'));
+        $this->assertSame('', AiSettings::prompt('letter')); // cover letters get tone and length directly (JobAi::letter)
         $this->assertStringNotContainsString('words', AiSettings::prompt('reply')); // replies get the tone only
         $this->assertSame('', AiSettings::prompt('analyze'));
+
+        $this->assertStringContainsString('exactly 1 page of short bond', AiSettings::prompt('writeResume')); // default: one page
+        $this->putJson('/api/ai-settings', ['writing' => ['resume_pages' => 2]])->assertJsonPath('settings.writing.resume_pages', 2);
+        $this->assertStringContainsString('exactly 2 pages', AiSettings::prompt('tailor'));
+        $this->assertStringNotContainsString('pages', AiSettings::prompt('writeSummary'));
+        $this->putJson('/api/ai-settings', ['writing' => ['resume_pages' => 9]])->assertJsonValidationErrors('writing.resume_pages');
     }
 
     public function test_usage_and_activity_costs(): void
